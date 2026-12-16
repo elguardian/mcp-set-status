@@ -19,6 +19,7 @@
     <module>mcp-set-status-tool-api</module>
     <module>mcp-set-status-connectors</module>
     <module>mcp-set-status-markdown</module>
+    <module>mcp-set-status-asciidoc</module>
     <module>mcp-set-status-testkit</module>
   </modules>
 </project>

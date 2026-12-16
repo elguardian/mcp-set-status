@@ -60,7 +60,7 @@ public final class TodoFiles {
         return base.resolve("events")
                    .resolve(String.valueOf(date.getYear()))
                    .resolve(String.format("%02d", date.getMonthValue()))
-                   .resolve("EVENTS_" + date + ".md");
+                   .resolve("EVENTS_" + date + ".adoc");
     }
 
     // ── weeks ─────────────────────────────────────────────────────────────────
@@ -70,7 +70,7 @@ public final class TodoFiles {
         int year = date.get(WeekFields.ISO.weekBasedYear());
         return base.resolve("weeks")
                    .resolve(String.valueOf(year))
-                   .resolve("WEEK_" + year + "-W" + String.format("%02d", week) + ".md");
+                   .resolve("WEEK_" + year + "-W" + String.format("%02d", week) + ".adoc");
     }
 
     // ── months ────────────────────────────────────────────────────────────────
@@ -78,13 +78,13 @@ public final class TodoFiles {
     public static Path monthFile(Path base, YearMonth month) {
         return base.resolve("months")
                    .resolve(String.valueOf(month.getYear()))
-                   .resolve("MONTH_" + month + ".md");
+                   .resolve("MONTH_" + month + ".adoc");
     }
 
     // ── journal ───────────────────────────────────────────────────────────────
 
     public static Path rolloutFile(Path base) {
-        return base.resolve("ROLLOUT.md");
+        return base.resolve("ROLLOUT.adoc");
     }
 
     public static Path workContextsFile(Path base) {

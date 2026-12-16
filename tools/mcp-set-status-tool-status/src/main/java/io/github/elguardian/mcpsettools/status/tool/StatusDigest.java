@@ -1,6 +1,8 @@
 package io.github.elguardian.mcpsettools.status.tool;
 
 import io.github.elguardian.mcpsettools.markdown.Block;
+import io.github.elguardian.mcpsettools.asciidoc.AdocDoc;
+import io.github.elguardian.mcpsettools.asciidoc.AdocItem;
 import io.github.elguardian.mcpsettools.markdown.Doc;
 import io.github.elguardian.mcpsettools.markdown.Item;
 
@@ -135,7 +137,7 @@ final class StatusDigest {
             Instant from, Instant to, java.util.function.Predicate<ItemEvents> isDone) {
         LocalDate fromDate = LocalDate.ofInstant(from, ZoneId.systemDefault());
         LocalDate toDate = LocalDate.ofInstant(to, ZoneId.systemDefault());
-        Doc doc = Doc.create().h1("Weekly journal — " + fromDate + " to " + toDate);
+        Doc doc = AdocDoc.create().h1("Weekly journal — " + fromDate + " to " + toDate);
 
         List<ItemEvents> done = items.stream().filter(isDone).toList();
         List<ItemEvents> open = items.stream().filter(isDone.negate()).toList();
@@ -146,7 +148,7 @@ final class StatusDigest {
         } else {
             doc.taskList(list -> done.forEach(item -> {
                 String stateLabel = safe(item.stateAt(to));
-                Item mi = Item.checked(null)
+                Item mi = AdocItem.checked(null)
                         .link(item.url(), item.id())
                         .text(" " + safe(item.title()) + " — " + stateLabel);
                 List<Event> mine = item.events().stream().filter(Event::byMe).limit(3).toList();
@@ -175,15 +177,16 @@ final class StatusDigest {
                 byDay.computeIfAbsent(d, k -> new long[2])[e.byMe() ? 0 : 1]++;
             }
         }
-        StringBuilder table = new StringBuilder("| Day | My events | Others' events |\n|-----|-----------|----------------|\n");
+        StringBuilder table = new StringBuilder("|===\n| Day | My events | Others' events\n\n");
         byDay.entrySet().stream().sorted(Map.Entry.<LocalDate, long[]>comparingByKey().reversed())
                 .forEach(e -> table.append("| ").append(e.getKey())
                         .append(" | ").append(e.getValue()[0])
-                        .append(" | ").append(e.getValue()[1]).append(" |\n"));
+                        .append(" | ").append(e.getValue()[1]).append("\n"));
+        table.append("|===\n");
         doc.raw(table.toString());
 
         doc.rule();
-        doc.para(p -> p.raw("*Window: " + fromDate + " → " + toDate + "*  \n*Sources: " + formatSources(sources) + "*"));
+        doc.para(p -> p.raw("_Window: " + fromDate + " → " + toDate + "_ +\n_Sources: " + formatSources(sources) + "_"));
         return doc.render();
     }
 
@@ -193,7 +196,7 @@ final class StatusDigest {
             List<ItemEvents> jiraItems, List<ItemEvents> gitlabItems,
             Map<String, String> sources, YearMonth month) {
         String title = month.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + month.getYear();
-        Doc doc = Doc.create().h1("Monthly work log — " + title);
+        Doc doc = AdocDoc.create().h1("Monthly work log — " + title);
 
         int totalPrs = 0, totalReviews = 0, totalCommits = 0, totalJiraIssues = 0, totalJiraComments = 0;
 

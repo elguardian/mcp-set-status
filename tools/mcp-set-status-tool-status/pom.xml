@@ -35,5 +35,9 @@
       <groupId>${project.groupId}</groupId>
       <artifactId>mcp-set-status-markdown</artifactId>
     </dependency>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>mcp-set-status-asciidoc</artifactId>
+    </dependency>
   </dependencies>
 </project>
