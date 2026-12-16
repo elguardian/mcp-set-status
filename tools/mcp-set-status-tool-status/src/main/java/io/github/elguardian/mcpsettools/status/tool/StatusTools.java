@@ -295,7 +295,7 @@ final class StatusTools {
                                 // For monthly: keep only my own events
                                 List<ItemEvents> mine = got.stream()
                                         .map(item -> new ItemEvents(item.source(), item.instance(),
-                                                item.id(), item.title(), item.url(), item.state(),
+                                                item.id(), item.title(), item.url(), item.state(), item.done(),
                                                 item.events().stream().filter(Event::byMe).toList()))
                                         .filter(item -> !item.events().isEmpty())
                                         .toList();

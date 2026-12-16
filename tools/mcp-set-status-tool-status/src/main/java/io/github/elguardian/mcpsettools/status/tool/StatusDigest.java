@@ -145,9 +145,10 @@ final class StatusDigest {
             doc.para(p -> p.italic("Nothing completed this week."));
         } else {
             doc.taskList(list -> done.forEach(item -> {
+                String stateLabel = safe(item.stateAt(to));
                 Item mi = Item.checked(null)
                         .link(item.url(), item.id())
-                        .text(" " + safe(item.title()) + " — " + safe(item.state()));
+                        .text(" " + safe(item.title()) + " — " + stateLabel);
                 List<Event> mine = item.events().stream().filter(Event::byMe).limit(3).toList();
                 if (!mine.isEmpty()) mi.quote(q -> addEventLines(q, mine));
                 list.item(mi);
@@ -158,9 +159,11 @@ final class StatusDigest {
         if (open.isEmpty()) {
             doc.para(p -> p.italic("Nothing in progress."));
         } else {
-            doc.taskList(list -> open.forEach(item ->
-                    list.unchecked(ui -> ui.link(item.url(), item.id())
-                            .text(" " + safe(item.title()) + " — " + safe(item.state())))));
+            doc.taskList(list -> open.forEach(item -> {
+                String stateLabel = safe(item.stateAt(to));
+                list.unchecked(ui -> ui.link(item.url(), item.id())
+                        .text(" " + safe(item.title()) + " — " + stateLabel));
+            }));
         }
 
         doc.h2("Activity by day");

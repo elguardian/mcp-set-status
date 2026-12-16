@@ -92,10 +92,12 @@ public final class StatusSources {
             if (events.isEmpty()) continue;
             events.sort((a, b) -> compareInstants(a.at(), b.at()));
             String state = StatusJson.str(f, "status", "name");
+            boolean done = "done".equalsIgnoreCase(StatusJson.str(f, "status", "statusCategory", "key"));
             items.add(new ItemEvents("jira", i.name(), key,
                     StatusJson.str(f, "summary"),
                     i.url() + "/browse/" + key,
                     state != null ? state : "unknown",
+                    done,
                     events));
         }
         return items;
@@ -181,7 +183,7 @@ public final class StatusSources {
                             mergedAt, "merged", url, map2("merged_by", mergedBy)));
                 }
                 byUrl.put(url, new ItemEvents.Builder("github", i.name(), id,
-                        StatusJson.str(pr, "title"), url, "merged", events));
+                        StatusJson.str(pr, "title"), url, "merged", true, events));
             }
         }
         List<ItemEvents> result = byUrl.values().stream().map(ItemEvents.Builder::build).toList();
@@ -275,8 +277,9 @@ public final class StatusSources {
             }
         }
         events.sort((a, b) -> compareInstants(a.at(), b.at()));
+        boolean prDone = "merged".equals(prState) || "closed".equals(prState);
         return new ItemEvents.Builder("github", i.name(), id,
-                StatusJson.str(pr, "title"), StatusJson.str(pr, "url"), prState, events);
+                StatusJson.str(pr, "title"), StatusJson.str(pr, "url"), prState, prDone, events);
     }
 
     /** Returns the URL of the first relevant check context: failing context for failures, any for success. */
@@ -364,8 +367,9 @@ public final class StatusSources {
         if (ignored(i, ref.replaceFirst("!.*$", ""))) return;
         final String id = ref;
         byKey.computeIfAbsent("gitlab:" + i.name() + ":" + id, k -> {
+            boolean mrDone = "merged".equals(state) || "closed".equals(state);
             ItemEvents.Builder b = new ItemEvents.Builder("gitlab", i.name(), id,
-                    StatusJson.str(mr, "title"), StatusJson.str(mr, "web_url"), state,
+                    StatusJson.str(mr, "title"), StatusJson.str(mr, "web_url"), state, mrDone,
                     new ArrayList<>());
             raw.put(b.key(), mr);
             return b;
@@ -579,10 +583,12 @@ public final class StatusSources {
             // No isEmpty guard — include every open item regardless of recent activity
             events.sort((a, b) -> compareInstants(a.at(), b.at()));
             String state = StatusJson.str(f, "status", "name");
+            boolean done = "done".equalsIgnoreCase(StatusJson.str(f, "status", "statusCategory", "key"));
             items.add(new ItemEvents("jira", i.name(), key,
                     StatusJson.str(f, "summary"),
                     i.url() + "/browse/" + key,
                     state != null ? state : "unknown",
+                    done,
                     events));
         }
         return items;
