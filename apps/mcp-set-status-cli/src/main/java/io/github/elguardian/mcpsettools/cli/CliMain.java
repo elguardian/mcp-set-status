@@ -104,11 +104,22 @@ public final class CliMain {
             eventsArgs.put("since_hours", sinceHours);
             invoke(reg, "save_events", eventsArgs, notifier);
 
-            System.out.println("\n=== rebuild: week view ===");
-            Map<String, Object> weekArgs = common.toArgs();
-            weekArgs.put("save", true);
-            weekArgs.put("since_days", 7);
-            invoke(reg, "week_view", weekArgs, notifier);
+            // week logs: one per ISO week in the lookback period (months * ~4.33 weeks)
+            java.time.LocalDate today = java.time.LocalDate.now();
+            java.time.LocalDate earliest = today.minusMonths(months);
+            java.time.temporal.WeekFields wf = java.time.temporal.WeekFields.ISO;
+            java.time.LocalDate cursor = earliest.with(java.time.DayOfWeek.MONDAY);
+            while (!cursor.isAfter(today)) {
+                int y = cursor.get(wf.weekBasedYear());
+                int w = cursor.get(wf.weekOfWeekBasedYear());
+                String weekId = String.format("%d-W%02d", y, w);
+                System.out.println("\n=== rebuild: week " + weekId + " ===");
+                Map<String, Object> weekArgs = common.toArgs();
+                weekArgs.put("save", true);
+                weekArgs.put("week", weekId);
+                invoke(reg, "week_view", weekArgs, notifier);
+                cursor = cursor.plusWeeks(1);
+            }
 
             // month logs: current month first, then going back
             java.time.YearMonth ym = java.time.YearMonth.now();
@@ -156,15 +167,20 @@ public final class CliMain {
                 description = "Write WEEK_YYYY-WNN.md to the output directory.")
         boolean save;
 
+        @Option(names = "--week",
+                description = "Specific ISO week (YYYY-WNN, e.g. 2026-W48). Overrides --since-days.")
+        String week;
+
         @Option(names = "--since-days", defaultValue = "7",
-                description = "Look-back window in days (default: 7).")
+                description = "Look-back window in days when no --week is given (default: 7).")
         int sinceDays;
 
         @Override
         public void run() {
             Map<String, Object> args = common.toArgs();
             if (save) args.put("save", true);
-            args.put("since_days", sinceDays);
+            if (week != null) args.put("week", week);
+            else args.put("since_days", sinceDays);
             invoke(registry(), "week_view", args, consoleNotifier());
         }
     }

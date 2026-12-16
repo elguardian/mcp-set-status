@@ -184,12 +184,13 @@ final class StatusTools {
 
     private Tool weekView() {
         return new Tool("week_view", "Weekly retrospective: what I did and what is pending", """
-                Fetches events from the last N days (default 7) across all configured sources. \
-                Shows closed/merged items (done) and open items (in progress), with an activity \
-                table by day. Use save=true to write WEEK_YYYY-WNN.md to {todo_dir}/{year}/{month}/. \
-                Read only unless save=true.""", true,
+                Fetches events for a specific ISO week (week=YYYY-WNN) or the last N days \
+                (since_days, default 7). Shows closed/merged items (done) and open items \
+                (in progress), with an activity table by day. \
+                Use save=true to write WEEK_YYYY-WNN.md. Read only unless save=true.""", true,
                 Schema.object()
-                        .integer("since_days", "Look-back window in days", 7)
+                        .string("week", "ISO week to report (YYYY-WNN, e.g. 2026-W48) — overrides since_days", false)
+                        .integer("since_days", "Look-back window in days when no week is given", 7)
                         .strings("sources", "Restrict to: jira, github, gitlab", false)
                         .string("config", "Config file", false)
                         .string("dir", "Workspace base directory (default: ~/.mcp-set-tools)", false)
@@ -198,19 +199,37 @@ final class StatusTools {
                         .tableFormat().build(),
                 args -> {
                     StatusConfig config = loadConfig(args);
-                    Instant now = Instant.now();
-                    Instant from = now.minus(Duration.ofDays(Math.max(1, args.integer("since_days", 7))));
+                    Instant from;
+                    Instant to;
+                    LocalDate weekMonday;
+                    if (args.has("week")) {
+                        // Parse YYYY-WNN: find the Monday of that ISO week
+                        String w = args.require("week");
+                        java.time.temporal.WeekFields wf = java.time.temporal.WeekFields.ISO;
+                        int year = Integer.parseInt(w.substring(0, 4));
+                        int week = Integer.parseInt(w.substring(6));
+                        weekMonday = LocalDate.of(year, 1, 4)
+                                .with(wf.weekBasedYear(), year)
+                                .with(wf.weekOfWeekBasedYear(), week)
+                                .with(java.time.DayOfWeek.MONDAY);
+                        from = weekMonday.atStartOfDay(ZoneId.systemDefault()).toInstant();
+                        to   = weekMonday.plusDays(7).atStartOfDay(ZoneId.systemDefault()).toInstant();
+                    } else {
+                        to = Instant.now();
+                        from = to.minus(Duration.ofDays(Math.max(1, args.integer("since_days", 7))));
+                        weekMonday = LocalDate.now(ZoneId.systemDefault());
+                    }
                     Set<String> kinds = filterKinds(args);
                     List<StatusConfig.Instance> instances = config.instances.stream()
                             .filter(i -> kinds.contains(i.kind())).toList();
                     if (instances.isEmpty()) throw noInstances(config);
                     Map<String, String> sources = new LinkedHashMap<>();
-                    List<ItemEvents> items = fetchAll(instances, from, now, 100, sources, args);
-                    String digest = StatusDigest.weekMarkdown(items, sources, from, now);
+                    List<ItemEvents> items = fetchAll(instances, from, to, 100, sources, args);
+                    String digest = StatusDigest.weekMarkdown(items, sources, from, to);
                     Path savedFile = null;
                     if (args.bool("save", false)) {
                         Path base = todoBase(args, config);
-                        savedFile = TodoFiles.weekFile(base, LocalDate.now(ZoneId.systemDefault()));
+                        savedFile = TodoFiles.weekFile(base, weekMonday);
                         Files.createDirectories(savedFile.getParent());
                         Files.writeString(savedFile, digest);
                     }
