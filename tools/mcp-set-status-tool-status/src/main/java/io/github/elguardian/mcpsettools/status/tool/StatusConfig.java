@@ -43,6 +43,8 @@ public final class StatusConfig {
     }
 
     public static Path defaultTodoDir() {
+        Path legacy = Path.of(System.getProperty("user.home"), ".mcp-set-tools", "todos");
+        if (legacy.toFile().exists()) return legacy;
         return Path.of(System.getProperty("user.home"), ".mcp-set-status", "todos");
     }
 
