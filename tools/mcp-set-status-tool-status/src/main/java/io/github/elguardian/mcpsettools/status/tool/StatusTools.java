@@ -88,7 +88,7 @@ final class StatusTools {
                 Schema.object()
                         .strings("sources", "Restrict to: jira, github, gitlab", false)
                         .string("config", "Config file", false)
-                        .string("todo_dir", "Override base directory for TODO files", false)
+                        .string("dir", "Workspace base directory (default: ~/.mcp-set-tools)", false)
                         .bool("bootstrap", "Force full current-state fetch regardless of mark (re-bootstrap)", false)
                         .bool("dry_run", "Preview without writing or advancing mark", false)
                         .build(),
@@ -162,7 +162,7 @@ final class StatusTools {
                 Schema.object()
                         .string("task", "Task description", true)
                         .string("config", "Config file", false)
-                        .string("todo_dir", "Override base directory", false)
+                        .string("dir", "Workspace base directory (default: ~/.mcp-set-tools)", false)
                         .build(),
                 args -> {
                     StatusConfig config = loadConfig(args);
@@ -192,7 +192,7 @@ final class StatusTools {
                         .integer("since_days", "Look-back window in days", 7)
                         .strings("sources", "Restrict to: jira, github, gitlab", false)
                         .string("config", "Config file", false)
-                        .string("todo_dir", "Override base directory for output files", false)
+                        .string("dir", "Workspace base directory (default: ~/.mcp-set-tools)", false)
                         .bool("save", "Write WEEK_YYYY-WNN.md", false)
                         .bool("digest_only", "Return only the markdown digest", false)
                         .tableFormat().build(),
@@ -238,7 +238,7 @@ final class StatusTools {
                         .string("month", "Month to report (YYYY-MM, default current month)", false)
                         .strings("sources", "Restrict to: jira, github, gitlab", false)
                         .string("config", "Config file", false)
-                        .string("todo_dir", "Override base directory for output files", false)
+                        .string("dir", "Workspace base directory (default: ~/.mcp-set-tools)", false)
                         .bool("save", "Write MONTH_YYYY-MM.md", false)
                         .bool("digest_only", "Return only the markdown", false)
                         .build(),
@@ -602,7 +602,7 @@ final class StatusTools {
     }
 
     private static Path todoBase(ToolArgs args, StatusConfig config) {
-        if (args.has("todo_dir")) return ToolArgs.path(args.require("todo_dir"));
+        if (args.has("dir")) return ToolArgs.path(args.require("dir"));
         return config.todoDir != null ? config.todoDir : StatusConfig.defaultTodoDir();
     }
 

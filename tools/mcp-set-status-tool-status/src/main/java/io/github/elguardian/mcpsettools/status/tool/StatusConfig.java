@@ -39,18 +39,9 @@ public final class StatusConfig {
                 : Path.of(System.getProperty("user.home"), ".mcp-set-tools", "status.json");
     }
 
+    /** Default workspace root — config, state files, and all output live here. */
     public static Path defaultTodoDir() {
-        return Path.of(System.getProperty("user.home"), ".mcp-set-tools", "todos");
-    }
-
-    /** Config file inside a custom base dir (used by the CLI --dir flag). */
-    public static Path fileInDir(Path dir) {
-        return dir.resolve("status.json");
-    }
-
-    /** Todo dir inside a custom base dir (used by the CLI --dir flag). */
-    public static Path todoDirInDir(Path dir) {
-        return dir.resolve("todos");
+        return Path.of(System.getProperty("user.home"), ".mcp-set-tools");
     }
 
     public static StatusConfig load(Path file) throws IOException {

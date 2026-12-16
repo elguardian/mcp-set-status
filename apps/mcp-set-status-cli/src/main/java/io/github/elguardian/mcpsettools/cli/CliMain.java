@@ -39,8 +39,10 @@ public final class CliMain {
     static final class CommonOptions {
 
         @Option(names = "--dir",
-                description = "Output directory for all written files (default: ~/.mcp-set-tools/todos). "
-                        + "Files are written to DIR/todos/. Config is NOT read from here — use --config for that.")
+                description = "Workspace base directory (default: ~/.mcp-set-tools). "
+                        + "Layout: DIR/todo/YYYY/MM/, DIR/events/YYYY/MM/, DIR/weeks/YYYY/, "
+                        + "DIR/months/YYYY/, DIR/ROLLOUT.md, DIR/work-contexts.json. "
+                        + "Config is NOT read from here — use --config for that.")
         Path dir;
 
         @Option(names = "--config",
@@ -57,11 +59,7 @@ public final class CliMain {
 
         Map<String, Object> toArgs() {
             Map<String, Object> m = new LinkedHashMap<>();
-            if (dir != null) {
-                String d = dir.toAbsolutePath().toString();
-                m.put("todo_dir",    d + "/todos");
-                m.put("journal_dir", d + "/todos");
-            }
+            if (dir != null) m.put("dir", dir.toAbsolutePath().toString());
             if (config != null) m.put("config", config.toAbsolutePath().toString());
             if (dryRun)   m.put("dry_run", true);
             if (sources != null && !sources.isEmpty()) m.put("sources", sources);

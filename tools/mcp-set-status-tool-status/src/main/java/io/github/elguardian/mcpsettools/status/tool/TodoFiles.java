@@ -10,52 +10,91 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
-/** Path helpers and previous-TODO finder for the year/month folder structure. */
-final class TodoFiles {
+/**
+ * Path helpers for the workspace layout.
+ *
+ * <pre>
+ * &lt;base&gt;/
+ *   todo/YYYY/MM/TODO_YYYY-MM-DD.md
+ *   events/YYYY/MM/EVENTS_YYYY-MM-DD.md
+ *   weeks/YYYY/WEEK_YYYY-WNN.md
+ *   months/YYYY/MONTH_YYYY-MM.md
+ *   ROLLOUT.md
+ *   work-contexts.json
+ * </pre>
+ */
+public final class TodoFiles {
 
     private TodoFiles() {}
 
-    static Path monthDir(Path base, LocalDate date) {
-        return base.resolve(String.valueOf(date.getYear()))
-                   .resolve(String.format("%02d", date.getMonthValue()));
-    }
+    // ── todo ─────────────────────────────────────────────────────────────────
 
-    static Path monthDir(Path base, YearMonth month) {
-        return base.resolve(String.valueOf(month.getYear()))
-                   .resolve(String.format("%02d", month.getMonthValue()));
-    }
-
-    static Path todoFile(Path base, LocalDate date) {
-        return monthDir(base, date).resolve("TODO_" + date + ".md");
-    }
-
-    static Path weekFile(Path base, LocalDate date) {
-        int week = date.get(WeekFields.ISO.weekOfWeekBasedYear());
-        int year = date.get(WeekFields.ISO.weekBasedYear());
-        return monthDir(base, date).resolve("WEEK_" + year + "-W" + String.format("%02d", week) + ".md");
-    }
-
-    static Path monthFile(Path base, YearMonth month) {
-        return monthDir(base, month).resolve("MONTH_" + month + ".md");
+    public static Path todoFile(Path base, LocalDate date) {
+        return base.resolve("todo")
+                   .resolve(String.valueOf(date.getYear()))
+                   .resolve(String.format("%02d", date.getMonthValue()))
+                   .resolve("TODO_" + date + ".md");
     }
 
     /**
-     * Most recent TODO_*.md strictly before today, scanning today's month dir first,
+     * Most recent TODO_*.md strictly before today, scanning today's month dir first
      * then the previous month's dir to handle month-boundary carry-forward.
      */
-    static Optional<Path> previousTodo(Path base, LocalDate today) throws IOException {
-        Optional<Path> found = latestTodoBefore(monthDir(base, today), today);
-        if (found.isPresent()) {
-            return found;
-        }
+    public static Optional<Path> previousTodo(Path base, LocalDate today) throws IOException {
+        Path todoRoot = base.resolve("todo");
+        Optional<Path> found = latestTodoBefore(
+                todoRoot.resolve(String.valueOf(today.getYear()))
+                        .resolve(String.format("%02d", today.getMonthValue())),
+                today);
+        if (found.isPresent()) return found;
         YearMonth prev = YearMonth.from(today).minusMonths(1);
-        return latestTodoBefore(monthDir(base, prev.atEndOfMonth()), today);
+        return latestTodoBefore(
+                todoRoot.resolve(String.valueOf(prev.getYear()))
+                        .resolve(String.format("%02d", prev.getMonthValue())),
+                today);
     }
 
+    // ── events ────────────────────────────────────────────────────────────────
+
+    public static Path eventsFile(Path base, LocalDate date) {
+        return base.resolve("events")
+                   .resolve(String.valueOf(date.getYear()))
+                   .resolve(String.format("%02d", date.getMonthValue()))
+                   .resolve("EVENTS_" + date + ".md");
+    }
+
+    // ── weeks ─────────────────────────────────────────────────────────────────
+
+    public static Path weekFile(Path base, LocalDate date) {
+        int week = date.get(WeekFields.ISO.weekOfWeekBasedYear());
+        int year = date.get(WeekFields.ISO.weekBasedYear());
+        return base.resolve("weeks")
+                   .resolve(String.valueOf(year))
+                   .resolve("WEEK_" + year + "-W" + String.format("%02d", week) + ".md");
+    }
+
+    // ── months ────────────────────────────────────────────────────────────────
+
+    public static Path monthFile(Path base, YearMonth month) {
+        return base.resolve("months")
+                   .resolve(String.valueOf(month.getYear()))
+                   .resolve("MONTH_" + month + ".md");
+    }
+
+    // ── journal ───────────────────────────────────────────────────────────────
+
+    public static Path rolloutFile(Path base) {
+        return base.resolve("ROLLOUT.md");
+    }
+
+    public static Path workContextsFile(Path base) {
+        return base.resolve("work-contexts.json");
+    }
+
+    // ── helpers ───────────────────────────────────────────────────────────────
+
     private static Optional<Path> latestTodoBefore(Path dir, LocalDate today) throws IOException {
-        if (!Files.isDirectory(dir)) {
-            return Optional.empty();
-        }
+        if (!Files.isDirectory(dir)) return Optional.empty();
         try (var stream = Files.list(dir)) {
             List<Path> candidates = stream
                     .filter(p -> p.getFileName().toString().matches("TODO_\\d{4}-\\d{2}-\\d{2}\\.md"))
