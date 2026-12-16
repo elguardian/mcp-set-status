@@ -68,29 +68,44 @@ final class JournalTools {
                     List<ItemEvents> items = fetchAll(instances, from, now, 200, sources, args);
                     args.progress(1, 2, "building event log entries");
 
-                    List<String> lines = buildEventLines(items, now);
+                    // Group events by the date they actually happened
+                    LocalDate today = LocalDate.now(ZoneId.systemDefault());
+                    Map<LocalDate, List<String>> byDate = new java.util.TreeMap<>();
+                    for (ItemEvents item : items) {
+                        for (Event event : item.events()) {
+                            LocalDate date = event.at() != null
+                                    ? event.at().atZone(ZoneId.systemDefault()).toLocalDate()
+                                    : today;
+                            byDate.computeIfAbsent(date, k -> new ArrayList<>())
+                                  .add(formatEventLine(event, item));
+                        }
+                    }
+                    int totalEvents = byDate.values().stream().mapToInt(List::size).sum();
 
-                    Path savedFile = null;
-                    if (!args.bool("dry_run", false) && !lines.isEmpty()) {
-                        LocalDate today = LocalDate.now(ZoneId.systemDefault());
-                        Path file = TodoFiles.eventsFile(base, today);
-                        Files.createDirectories(file.getParent());
-                        boolean exists = Files.isRegularFile(file);
-                        Files.writeString(file,
-                                (exists ? "\n" : "# Events — " + today + "\n\n")
-                                + String.join("\n", lines) + "\n",
-                                exists ? StandardOpenOption.APPEND : StandardOpenOption.CREATE);
+                    if (!args.bool("dry_run", false) && !byDate.isEmpty()) {
+                        for (Map.Entry<LocalDate, List<String>> entry : byDate.entrySet()) {
+                            Path file = TodoFiles.eventsFile(base, entry.getKey());
+                            Files.createDirectories(file.getParent());
+                            boolean exists = Files.isRegularFile(file);
+                            Files.writeString(file,
+                                    (exists ? "\n" : "# Events — " + entry.getKey() + "\n\n")
+                                    + String.join("\n", entry.getValue()) + "\n",
+                                    exists ? StandardOpenOption.APPEND : StandardOpenOption.CREATE);
+                        }
                         state.saveEventsMark(now);
-                        savedFile = file;
                     }
 
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("since", from.toString());
                     m.put("until", now.toString());
-                    m.put("events_saved", lines.size());
+                    m.put("events_saved", totalEvents);
+                    m.put("files_written", byDate.size());
                     m.put("sources", sources);
-                    if (savedFile != null) m.put("file", savedFile.toString());
-                    if (args.bool("dry_run", false)) m.put("preview", String.join("\n", lines));
+                    if (args.bool("dry_run", false)) {
+                        m.put("preview", byDate.entrySet().stream()
+                                .map(e -> "## " + e.getKey() + "\n" + String.join("\n", e.getValue()))
+                                .reduce((a, b) -> a + "\n\n" + b).orElse(""));
+                    }
                     return m;
                 });
     }
@@ -287,22 +302,16 @@ final class JournalTools {
         return items;
     }
 
-    private static List<String> buildEventLines(List<ItemEvents> items, Instant now) {
+    private static String formatEventLine(Event event, ItemEvents item) {
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault());
-        List<String> lines = new ArrayList<>();
-        for (ItemEvents item : items) {
-            for (Event event : item.events()) {
-                String ts = event.at() != null ? fmt.format(event.at()) : fmt.format(now);
-                lines.add(String.format("- %s | %s | **%s** %s — %s%s",
-                        ts,
-                        item.source() + " " + item.instance(),
-                        event.kind(),
-                        event.byMe() ? "(me)" : "by " + nvl(event.actor()),
-                        "[" + item.id() + "](" + item.url() + ") " + item.title(),
-                        event.summary() != null ? " — " + event.summary() : ""));
-            }
-        }
-        return lines;
+        String ts = event.at() != null ? fmt.format(event.at()) : "??:??";
+        return String.format("- %s | %s | **%s** %s — %s%s",
+                ts,
+                item.source() + " " + item.instance(),
+                event.kind(),
+                event.byMe() ? "(me)" : "by " + nvl(event.actor()),
+                "[" + item.id() + "](" + item.url() + ") " + item.title(),
+                event.summary() != null ? " — " + event.summary() : "");
     }
 
     private static String buildRollout(List<ItemEvents> items, Map<String, String> existingNotes,
