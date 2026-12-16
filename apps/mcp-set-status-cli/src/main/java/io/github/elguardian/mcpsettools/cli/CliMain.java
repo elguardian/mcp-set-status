@@ -1,83 +1,224 @@
 package io.github.elguardian.mcpsettools.cli;
 
 import io.github.elguardian.mcpsettools.tool.Notifier;
-import io.github.elguardian.mcpsettools.tool.ToolArgs;
 import io.github.elguardian.mcpsettools.tool.ToolContext;
 import io.github.elguardian.mcpsettools.tool.ToolRegistry;
+import picocli.CommandLine;
+import picocli.CommandLine.Command;
+import picocli.CommandLine.Mixin;
+import picocli.CommandLine.Option;
+import picocli.CommandLine.Parameters;
 
-import java.util.ArrayList;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * CLI entry point.
- *
- * <pre>
- *   mcp-set-status rebuild  [--dir DIR] [--dry-run] [--sources jira,github]
- *   mcp-set-status daily    [--dir DIR] [--dry-run] [--sources ...]
- *   mcp-set-status week     [--dir DIR] [--save]    [--sources ...]
- *   mcp-set-status month    [--dir DIR] [--save]    [--month YYYY-MM]
- *   mcp-set-status rollout  [--dir DIR] [--dry-run] [--bootstrap]
- *   mcp-set-status events   [--dir DIR] [--dry-run]
- * </pre>
- *
- * When {@code --dir} is given it is used as both the config directory
- * ({@code DIR/status.json}) and the output directory ({@code DIR/todos/}).
- * Default: {@code ~/.mcp-set-tools}.
- */
+@Command(
+        name = "mcp-set-status",
+        mixinStandardHelpOptions = true,
+        version = "1.0",
+        description = "Daily status and rollout journal — CLI companion to the MCP server.",
+        subcommands = {
+                CliMain.Rebuild.class,
+                CliMain.Daily.class,
+                CliMain.Week.class,
+                CliMain.Month.class,
+                CliMain.Rollout.class,
+                CliMain.Events.class,
+        })
 public final class CliMain {
 
     public static void main(String[] args) {
-        if (args.length == 0 || "--help".equals(args[0]) || "-h".equals(args[0])) {
-            printHelp();
-            return;
-        }
+        int exit = new CommandLine(new CliMain()).execute(args);
+        System.exit(exit);
+    }
 
-        String command = args[0];
-        Map<String, Object> toolArgs = parseFlags(args, 1);
+    // ── shared options mixin ─────────────────────────────────────────────────
 
-        ToolContext context = ToolContext.standard(CliMain.class.getClassLoader());
-        ToolRegistry registry = ToolRegistry.load(CliMain.class.getClassLoader(), context, List.of(), List.of());
-        registry.warnings().forEach(w -> System.err.println("[warn] " + w));
+    static final class CommonOptions {
 
-        Notifier notifier = new ConsoleNotifier();
+        @Option(names = "--dir",
+                description = "Output directory for all written files (default: ~/.mcp-set-tools/todos). "
+                        + "Files are written to DIR/todos/. Config is NOT read from here — use --config for that.")
+        Path dir;
 
-        switch (command) {
-            case "rebuild" -> rebuild(registry, toolArgs, notifier);
-            case "daily"   -> run(registry, "create_todo",    toolArgs, notifier);
-            case "week"    -> run(registry, "week_view",      toolArgs, notifier);
-            case "month"   -> run(registry, "month_log",      toolArgs, notifier);
-            case "rollout" -> run(registry, "update_rollout", toolArgs, notifier);
-            case "events"  -> run(registry, "save_events",    toolArgs, notifier);
-            default -> {
-                System.err.println("Unknown command: " + command);
-                printHelp();
-                System.exit(1);
+        @Option(names = "--config",
+                description = "Config file (default: ~/.mcp-set-tools/status.json).")
+        Path config;
+
+        @Option(names = "--dry-run",
+                description = "Preview without writing files or advancing marks.")
+        boolean dryRun;
+
+        @Option(names = "--sources", split = ",",
+                description = "Restrict to sources: jira, github, gitlab (comma-separated).")
+        List<String> sources;
+
+        Map<String, Object> toArgs() {
+            Map<String, Object> m = new LinkedHashMap<>();
+            if (dir != null) {
+                String d = dir.toAbsolutePath().toString();
+                m.put("todo_dir",    d + "/todos");
+                m.put("journal_dir", d + "/todos");
             }
+            if (config != null) m.put("config", config.toAbsolutePath().toString());
+            if (dryRun)   m.put("dry_run", true);
+            if (sources != null && !sources.isEmpty()) m.put("sources", sources);
+            return m;
         }
     }
 
-    /**
-     * rebuild = bootstrap create_todo + update_rollout + save_events in sequence.
-     * --dir applies to all three. --dry-run previews without writing.
-     */
-    private static void rebuild(ToolRegistry registry, Map<String, Object> base, Notifier notifier) {
-        System.out.println("=== rebuild: bootstrapping TODO ===");
-        Map<String, Object> todoArgs = new LinkedHashMap<>(base);
-        todoArgs.put("bootstrap", true);
-        run(registry, "create_todo", todoArgs, notifier);
+    // ── rebuild ──────────────────────────────────────────────────────────────
 
-        System.out.println("\n=== rebuild: building ROLLOUT.md ===");
-        Map<String, Object> rolloutArgs = new LinkedHashMap<>(base);
-        rolloutArgs.put("bootstrap", true);
-        run(registry, "update_rollout", rolloutArgs, notifier);
+    @Command(name = "rebuild", mixinStandardHelpOptions = true,
+            description = "Bootstrap TODO + ROLLOUT.md + event log from scratch. "
+                    + "Runs create_todo(bootstrap), update_rollout(bootstrap), and save_events in sequence.")
+    static final class Rebuild implements Runnable {
 
-        System.out.println("\n=== rebuild: saving event log ===");
-        run(registry, "save_events", new LinkedHashMap<>(base), notifier);
+        @Mixin CommonOptions common;
+
+        @Override
+        public void run() {
+            ToolRegistry reg = registry();
+            Notifier notifier = consoleNotifier();
+
+            System.out.println("=== rebuild: bootstrapping TODO ===");
+            Map<String, Object> args = common.toArgs();
+            args.put("bootstrap", true);
+            invoke(reg, "create_todo", args, notifier);
+
+            System.out.println("\n=== rebuild: building ROLLOUT.md ===");
+            Map<String, Object> rolloutArgs = common.toArgs();
+            rolloutArgs.put("bootstrap", true);
+            invoke(reg, "update_rollout", rolloutArgs, notifier);
+
+            System.out.println("\n=== rebuild: saving event log ===");
+            invoke(reg, "save_events", common.toArgs(), notifier);
+        }
     }
 
-    private static void run(ToolRegistry registry, String tool, Map<String, Object> args, Notifier notifier) {
+    // ── daily ────────────────────────────────────────────────────────────────
+
+    @Command(name = "daily", mixinStandardHelpOptions = true,
+            description = "Generate today's TODO file (create_todo). "
+                    + "Fetches events since the last mark and carries forward unchecked items.")
+    static final class Daily implements Runnable {
+
+        @Mixin CommonOptions common;
+
+        @Option(names = "--bootstrap",
+                description = "Rebuild from full current state, ignoring the mark.")
+        boolean bootstrap;
+
+        @Override
+        public void run() {
+            Map<String, Object> args = common.toArgs();
+            if (bootstrap) args.put("bootstrap", true);
+            invoke(registry(), "create_todo", args, consoleNotifier());
+        }
+    }
+
+    // ── week ─────────────────────────────────────────────────────────────────
+
+    @Command(name = "week", mixinStandardHelpOptions = true,
+            description = "Weekly retrospective: what is done and what is pending (week_view).")
+    static final class Week implements Runnable {
+
+        @Mixin CommonOptions common;
+
+        @Option(names = "--save",
+                description = "Write WEEK_YYYY-WNN.md to the output directory.")
+        boolean save;
+
+        @Option(names = "--since-days", defaultValue = "7",
+                description = "Look-back window in days (default: 7).")
+        int sinceDays;
+
+        @Override
+        public void run() {
+            Map<String, Object> args = common.toArgs();
+            if (save) args.put("save", true);
+            args.put("since_days", sinceDays);
+            invoke(registry(), "week_view", args, consoleNotifier());
+        }
+    }
+
+    // ── month ─────────────────────────────────────────────────────────────────
+
+    @Command(name = "month", mixinStandardHelpOptions = true,
+            description = "Monthly evidence log: PRs, commits, Jira issues worked on (month_log).")
+    static final class Month implements Runnable {
+
+        @Mixin CommonOptions common;
+
+        @Option(names = "--save",
+                description = "Write MONTH_YYYY-MM.md to the output directory.")
+        boolean save;
+
+        @Option(names = "--month",
+                description = "Month to report in YYYY-MM format (default: current month).")
+        String month;
+
+        @Override
+        public void run() {
+            Map<String, Object> args = common.toArgs();
+            if (save)  args.put("save",  true);
+            if (month != null) args.put("month", month);
+            invoke(registry(), "month_log", args, consoleNotifier());
+        }
+    }
+
+    // ── rollout ───────────────────────────────────────────────────────────────
+
+    @Command(name = "rollout", mixinStandardHelpOptions = true,
+            description = "Update ROLLOUT.md — one section per active work item (update_rollout).")
+    static final class Rollout implements Runnable {
+
+        @Mixin CommonOptions common;
+
+        @Option(names = "--bootstrap",
+                description = "Rebuild ROLLOUT.md from scratch, discarding existing manual notes.")
+        boolean bootstrap;
+
+        @Override
+        public void run() {
+            Map<String, Object> args = common.toArgs();
+            if (bootstrap) args.put("bootstrap", true);
+            invoke(registry(), "update_rollout", args, consoleNotifier());
+        }
+    }
+
+    // ── events ────────────────────────────────────────────────────────────────
+
+    @Command(name = "events", mixinStandardHelpOptions = true,
+            description = "Append new Jira/GitHub/GitLab activity to the monthly event log (save_events).")
+    static final class Events implements Runnable {
+
+        @Mixin CommonOptions common;
+
+        @Option(names = "--since-hours", defaultValue = "48",
+                description = "Fallback window in hours when no mark is saved (default: 48).")
+        int sinceHours;
+
+        @Override
+        public void run() {
+            Map<String, Object> args = common.toArgs();
+            args.put("since_hours", sinceHours);
+            invoke(registry(), "save_events", args, consoleNotifier());
+        }
+    }
+
+    // ── shared helpers ────────────────────────────────────────────────────────
+
+    private static ToolRegistry registry() {
+        ToolContext context = ToolContext.standard(CliMain.class.getClassLoader());
+        ToolRegistry reg = ToolRegistry.load(CliMain.class.getClassLoader(), context, List.of(), List.of());
+        reg.warnings().forEach(w -> System.err.println("[warn] " + w));
+        return reg;
+    }
+
+    private static void invoke(ToolRegistry registry, String tool, Map<String, Object> args, Notifier notifier) {
         ToolRegistry.Result result = registry.call(tool, args, notifier);
         if (result.isError()) {
             System.err.println("[error] " + result.error());
@@ -98,77 +239,18 @@ public final class CliMain {
         }
     }
 
-    /**
-     * Parse flags from args starting at {@code from}.
-     * --dir DIR           → adds config=DIR/status.json and todo_dir=DIR/todos and journal_dir=DIR/todos
-     * --dry-run           → dry_run=true
-     * --save              → save=true
-     * --bootstrap         → bootstrap=true
-     * --sources a,b       → sources=[a,b]
-     * --month YYYY-MM     → month=YYYY-MM
-     * --since-days N      → since_days=N
-     */
-    private static Map<String, Object> parseFlags(String[] args, int from) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        for (int i = from; i < args.length; i++) {
-            switch (args[i]) {
-                case "--dir" -> {
-                    String dir = args[++i].replace("~", System.getProperty("user.home"));
-                    m.put("config",      dir + "/status.json");
-                    m.put("todo_dir",    dir + "/todos");
-                    m.put("journal_dir", dir + "/todos");
-                }
-                case "--dry-run"   -> m.put("dry_run",    true);
-                case "--save"      -> m.put("save",        true);
-                case "--bootstrap" -> m.put("bootstrap",   true);
-                case "--sources"   -> m.put("sources",     List.of(args[++i].split(",")));
-                case "--month"     -> m.put("month",       args[++i]);
-                case "--since-days"-> m.put("since_days",  Integer.parseInt(args[++i]));
-                default -> System.err.println("[warn] unknown flag: " + args[i]);
+    private static Notifier consoleNotifier() {
+        return new Notifier() {
+            @Override
+            public void progress(double done, double total, String message) {
+                if (message != null && !message.isBlank())
+                    System.err.printf("  [%d/%d] %s%n", (int) done, (int) total, message);
             }
-        }
-        return m;
-    }
 
-    private static void printHelp() {
-        System.out.println("""
-                mcp-set-status <command> [options]
-
-                Commands:
-                  rebuild   Bootstrap TODO + ROLLOUT.md + event log from scratch
-                  daily     Generate today's TODO file (create_todo)
-                  week      Weekly retrospective (week_view)
-                  month     Monthly evidence log (month_log)
-                  rollout   Update ROLLOUT.md (update_rollout)
-                  events    Append event log (save_events)
-
-                Options:
-                  --dir DIR        Base directory for config and output files
-                                   (default: ~/.mcp-set-tools)
-                                   Config read from DIR/status.json
-                                   Files written to  DIR/todos/
-                  --dry-run        Preview without writing or advancing marks
-                  --save           Write output file (week, month)
-                  --bootstrap      Rebuild from full current state
-                  --sources a,b    Restrict to: jira, github, gitlab
-                  --month YYYY-MM  Month for month command
-                  --since-days N   Look-back window for week command
-                """);
-    }
-
-    /** Prints progress and log messages to stderr so stdout stays clean for piping. */
-    static final class ConsoleNotifier implements Notifier {
-
-        @Override
-        public void progress(double done, double total, String message) {
-            if (message != null && !message.isBlank()) {
-                System.err.printf("  [%d/%d] %s%n", (int) done, (int) total, message);
+            @Override
+            public void log(Level level, String message) {
+                System.err.println("  [" + level.name().toLowerCase() + "] " + message);
             }
-        }
-
-        @Override
-        public void log(Level level, String message) {
-            System.err.println("  [" + level.name().toLowerCase() + "] " + message);
-        }
+        };
     }
 }
