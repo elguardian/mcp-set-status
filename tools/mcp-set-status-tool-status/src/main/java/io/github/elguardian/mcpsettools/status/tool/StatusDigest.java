@@ -128,12 +128,17 @@ final class StatusDigest {
 
     static String weekMarkdown(List<ItemEvents> items, Map<String, String> sources,
             Instant from, Instant to) {
+        return weekMarkdown(items, sources, from, to, ItemEvents::closed);
+    }
+
+    static String weekMarkdown(List<ItemEvents> items, Map<String, String> sources,
+            Instant from, Instant to, java.util.function.Predicate<ItemEvents> isDone) {
         LocalDate fromDate = LocalDate.ofInstant(from, ZoneId.systemDefault());
         LocalDate toDate = LocalDate.ofInstant(to, ZoneId.systemDefault());
         Doc doc = Doc.create().h1("Weekly journal — " + fromDate + " to " + toDate);
 
-        List<ItemEvents> done = items.stream().filter(ItemEvents::closed).toList();
-        List<ItemEvents> open = items.stream().filter(w -> !w.closed()).toList();
+        List<ItemEvents> done = items.stream().filter(isDone).toList();
+        List<ItemEvents> open = items.stream().filter(isDone.negate()).toList();
 
         doc.h2("Done (" + done.size() + ")");
         if (done.isEmpty()) {

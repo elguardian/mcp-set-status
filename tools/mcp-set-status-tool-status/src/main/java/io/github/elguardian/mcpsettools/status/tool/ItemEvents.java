@@ -17,8 +17,19 @@ public record ItemEvents(
     private static final Set<String> CLOSED_STATES =
             Set.of("merged", "closed", "resolved", "done", "fixed", "won't fix", "duplicate");
 
+    /** True when the item is currently closed/merged (reflects API state at query time). */
     public boolean closed() {
         return state != null && CLOSED_STATES.contains(state.toLowerCase());
+    }
+
+    /**
+     * True when a close or merge event occurred within the fetched window.
+     * Use this for historical weeks — {@link #closed()} reflects the current state,
+     * which would wrongly mark items as done in weeks before they were actually closed.
+     */
+    public boolean closedInWindow() {
+        return events.stream().anyMatch(e ->
+                Event.MERGE.equals(e.kind()) || Event.CLOSE.equals(e.kind()));
     }
 
     boolean hasOthersActivity() {

@@ -225,7 +225,12 @@ final class StatusTools {
                     if (instances.isEmpty()) throw noInstances(config);
                     Map<String, String> sources = new LinkedHashMap<>();
                     List<ItemEvents> items = fetchAll(instances, from, to, 100, sources, args);
-                    String digest = StatusDigest.weekMarkdown(items, sources, from, to);
+                    // For a specific historical week: "done" = a close/merge event happened
+                    // in the window. For rolling current week: use current API state.
+                    final boolean historical = args.has("week");
+                    java.util.function.Predicate<ItemEvents> isDone = historical
+                            ? ItemEvents::closedInWindow : ItemEvents::closed;
+                    String digest = StatusDigest.weekMarkdown(items, sources, from, to, isDone);
                     Path savedFile = null;
                     if (args.bool("save", false)) {
                         Path base = todoBase(args, config);
@@ -236,8 +241,8 @@ final class StatusTools {
                     if (args.bool("digest_only", false)) return digest;
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("digest", digest);
-                    m.put("done", items.stream().filter(ItemEvents::closed).count());
-                    m.put("in_progress", items.stream().filter(w -> !w.closed()).count());
+                    m.put("done", items.stream().filter(isDone).count());
+                    m.put("in_progress", items.stream().filter(isDone.negate()).count());
                     m.put("sources", sources);
                     if (savedFile != null) m.put("file", savedFile.toString());
                     return m;
