@@ -23,13 +23,18 @@ public record ItemEvents(
     }
 
     /**
-     * True when a close or merge event occurred within the fetched window.
-     * Use this for historical weeks — {@link #closed()} reflects the current state,
+     * True when a close or merge event occurred within [{@code from}, {@code to}).
+     * Use this for historical weeks — {@link #closed()} reflects the current API state,
      * which would wrongly mark items as done in weeks before they were actually closed.
+     * The timestamp check is required because StatusSources may return all events for a PR
+     * that had any activity in the window, including events that happened outside it.
      */
-    public boolean closedInWindow() {
+    public boolean closedInWindow(java.time.Instant from, java.time.Instant to) {
         return events.stream().anyMatch(e ->
-                Event.MERGE.equals(e.kind()) || Event.CLOSE.equals(e.kind()));
+                (Event.MERGE.equals(e.kind()) || Event.CLOSE.equals(e.kind()))
+                && e.at() != null
+                && !e.at().isBefore(from)
+                && e.at().isBefore(to));
     }
 
     boolean hasOthersActivity() {

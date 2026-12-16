@@ -225,11 +225,14 @@ final class StatusTools {
                     if (instances.isEmpty()) throw noInstances(config);
                     Map<String, String> sources = new LinkedHashMap<>();
                     List<ItemEvents> items = fetchAll(instances, from, to, 100, sources, args);
-                    // For a specific historical week: "done" = a close/merge event happened
-                    // in the window. For rolling current week: use current API state.
+                    // For a specific historical week: "done" = a close/merge event whose
+                    // timestamp falls within [from, to). Checking the timestamp is essential
+                    // because StatusSources may return all events for a PR that had any
+                    // activity in the window, including events from outside it.
+                    // For the rolling current week: use current API state.
                     final boolean historical = args.has("week");
                     java.util.function.Predicate<ItemEvents> isDone = historical
-                            ? ItemEvents::closedInWindow : ItemEvents::closed;
+                            ? item -> item.closedInWindow(from, to) : ItemEvents::closed;
                     String digest = StatusDigest.weekMarkdown(items, sources, from, to, isDone);
                     Path savedFile = null;
                     if (args.bool("save", false)) {
