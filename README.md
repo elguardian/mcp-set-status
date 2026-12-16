@@ -44,10 +44,10 @@ Weekly / monthly
 
 ## Output files
 
-All files land under `~/.mcp-set-tools/todos/` by default (override with `todo_dir` / `journal_dir` in any tool call, or in the config).
+All files land under `~/.mcp-set-status/todos/` by default (override with `todo_dir` / `journal_dir` in any tool call, or in the config).
 
 ```
-~/.mcp-set-tools/todos/
+~/.mcp-set-status/todos/
   ROLLOUT.md                    ← active work, one section per item
   work-contexts.json            ← branch → Jira key linkages
   2026/
@@ -60,7 +60,7 @@ All files land under `~/.mcp-set-tools/todos/` by default (override with `todo_d
 
 ## Configuration
 
-Create `~/.mcp-set-tools/status.json`:
+Create `~/.mcp-set-status/status.json`:
 
 ```json
 {
@@ -129,9 +129,12 @@ Tokens can also live in `~/.mcp-set-tools/secrets.env` as `KEY=VALUE` lines; the
 
 | File | Purpose |
 |---|---|
-| `~/.mcp-set-tools/status-state.json` | Mark for `daily_status` / `create_todo` |
-| `~/.mcp-set-tools/journal-state.json` | Mark for `save_events` |
-| `~/.mcp-set-tools/todos/work-contexts.json` | Active work contexts |
+| `~/.mcp-set-status/status.json` | Config (Jira / GitHub / GitLab instances) |
+| `~/.mcp-set-status/status-state.json` | Mark for `daily_status` / `create_todo` |
+| `~/.mcp-set-status/journal-state.json` | Mark for `save_events` |
+| `~/.mcp-set-status/todos/work-contexts.json` | Active work contexts |
+
+The server falls back to `~/.mcp-set-tools/status.json` if it exists, so existing installs keep working without migration. Set `MCPSETSTATUS_CONFIG` to point at a custom config path.
 
 Delete a state file to force a full re-bootstrap on the next run.
 

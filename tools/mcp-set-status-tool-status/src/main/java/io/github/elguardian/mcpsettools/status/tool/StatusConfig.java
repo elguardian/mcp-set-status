@@ -8,7 +8,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Where to look for pending work: {@code ~/.mcp-set-tools/status.json} (or {@code $MCPSETTOOLS_STATUS_CONFIG}),
+ * Where to look for pending work: {@code ~/.mcp-set-status/status.json} (or {@code $MCPSETSTATUS_CONFIG}),
+ * falling back to {@code ~/.mcp-set-tools/status.json} when the legacy file exists.
  * else the environment ({@code JIRA_URL}/{@code JIRA_TOKEN}, {@code GITHUB_TOKEN},
  * {@code GITLAB_URL}/{@code GITLAB_TOKEN}). Tokens are named by environment variable, never stored.
  */
@@ -33,12 +34,16 @@ public final class StatusConfig {
     }
 
     public static Path defaultFile() {
-        String env = StatusJson.secret("MCPSETTOOLS_STATUS_CONFIG");
-        return env != null ? Path.of(env) : Path.of(System.getProperty("user.home"), ".mcp-set-tools", "status.json");
+        String env = StatusJson.secret("MCPSETSTATUS_CONFIG");
+        if (env != null) return Path.of(env);
+        // fall back to the legacy ~/.mcp-set-tools location so existing installs keep working
+        Path legacy = Path.of(System.getProperty("user.home"), ".mcp-set-tools", "status.json");
+        if (legacy.toFile().exists()) return legacy;
+        return Path.of(System.getProperty("user.home"), ".mcp-set-status", "status.json");
     }
 
     public static Path defaultTodoDir() {
-        return Path.of(System.getProperty("user.home"), ".mcp-set-tools", "todos");
+        return Path.of(System.getProperty("user.home"), ".mcp-set-status", "todos");
     }
 
     public static StatusConfig load(Path file) throws IOException {
