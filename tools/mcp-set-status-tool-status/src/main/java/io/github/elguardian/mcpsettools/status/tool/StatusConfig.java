@@ -35,17 +35,22 @@ public final class StatusConfig {
 
     public static Path defaultFile() {
         String env = StatusJson.secret("MCPSETSTATUS_CONFIG");
-        if (env != null) return Path.of(env);
-        // fall back to the legacy ~/.mcp-set-tools location so existing installs keep working
-        Path legacy = Path.of(System.getProperty("user.home"), ".mcp-set-tools", "status.json");
-        if (legacy.toFile().exists()) return legacy;
-        return Path.of(System.getProperty("user.home"), ".mcp-set-status", "status.json");
+        return env != null ? Path.of(env)
+                : Path.of(System.getProperty("user.home"), ".mcp-set-tools", "status.json");
     }
 
     public static Path defaultTodoDir() {
-        Path legacy = Path.of(System.getProperty("user.home"), ".mcp-set-tools", "todos");
-        if (legacy.toFile().exists()) return legacy;
-        return Path.of(System.getProperty("user.home"), ".mcp-set-status", "todos");
+        return Path.of(System.getProperty("user.home"), ".mcp-set-tools", "todos");
+    }
+
+    /** Config file inside a custom base dir (used by the CLI --dir flag). */
+    public static Path fileInDir(Path dir) {
+        return dir.resolve("status.json");
+    }
+
+    /** Todo dir inside a custom base dir (used by the CLI --dir flag). */
+    public static Path todoDirInDir(Path dir) {
+        return dir.resolve("todos");
     }
 
     public static StatusConfig load(Path file) throws IOException {

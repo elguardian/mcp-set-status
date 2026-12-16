@@ -16,5 +16,6 @@
 
   <modules>
     <module>mcp-set-status-mcp</module>
+    <module>mcp-set-status-cli</module>
   </modules>
 </project>
