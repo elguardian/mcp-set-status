@@ -53,7 +53,7 @@ final class JournalTools {
                 args -> {
                     StatusConfig config = loadConfig(args);
                     Path base = baseDir(args, config);
-                    JournalState state = JournalState.load(JournalState.defaultFile(config));
+                    JournalState state = JournalState.load(JournalState.defaultFile(baseDir(args, config)));
                     Instant now = Instant.now();
                     Instant from = state.eventsMark != null ? state.eventsMark
                             : now.minusSeconds(args.integer("since_hours", 48) * 3600L);

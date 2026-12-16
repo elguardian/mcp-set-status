@@ -20,8 +20,12 @@ final class JournalState {
         this.eventsMark = eventsMark;
     }
 
-    static Path defaultFile(StatusConfig config) {
-        return config.file.getParent().resolve("journal-state.json");
+    public static Path defaultFile(Path workspaceDir) {
+        return workspaceDir.resolve("journal-state.json");
+    }
+
+    public static Path defaultFile(StatusConfig config) {
+        return defaultFile(config.file.getParent());
     }
 
     static JournalState load(Path file) {

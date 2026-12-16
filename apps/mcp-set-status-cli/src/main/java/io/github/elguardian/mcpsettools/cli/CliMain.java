@@ -70,11 +70,19 @@ public final class CliMain {
     // ── rebuild ──────────────────────────────────────────────────────────────
 
     @Command(name = "rebuild", mixinStandardHelpOptions = true,
-            description = "Bootstrap TODO + ROLLOUT.md + event log from scratch. "
-                    + "Runs create_todo(bootstrap), update_rollout(bootstrap), and save_events in sequence.")
+            description = "Bootstrap all files from scratch: TODO, ROLLOUT.md, event log, "
+                    + "current week view, and the last N months of month logs.")
     static final class Rebuild implements Runnable {
 
         @Mixin CommonOptions common;
+
+        @Option(names = "--months", defaultValue = "1",
+                description = "Number of past months to generate month logs for (default: 1 = current month only).")
+        int months;
+
+        @Option(names = "--since-hours", defaultValue = "4380",
+                description = "Event log look-back window in hours (default: 4380 = ~6 months).")
+        int sinceHours;
 
         @Override
         public void run() {
@@ -92,7 +100,26 @@ public final class CliMain {
             invoke(reg, "update_rollout", rolloutArgs, notifier);
 
             System.out.println("\n=== rebuild: saving event log ===");
-            invoke(reg, "save_events", common.toArgs(), notifier);
+            Map<String, Object> eventsArgs = common.toArgs();
+            eventsArgs.put("since_hours", sinceHours);
+            invoke(reg, "save_events", eventsArgs, notifier);
+
+            System.out.println("\n=== rebuild: week view ===");
+            Map<String, Object> weekArgs = common.toArgs();
+            weekArgs.put("save", true);
+            weekArgs.put("since_days", 7);
+            invoke(reg, "week_view", weekArgs, notifier);
+
+            // month logs: current month first, then going back
+            java.time.YearMonth ym = java.time.YearMonth.now();
+            for (int i = 0; i < months; i++) {
+                java.time.YearMonth target = ym.minusMonths(i);
+                System.out.println("\n=== rebuild: month log " + target + " ===");
+                Map<String, Object> monthArgs = common.toArgs();
+                monthArgs.put("save", true);
+                monthArgs.put("month", target.toString());
+                invoke(reg, "month_log", monthArgs, notifier);
+            }
         }
     }
 

@@ -20,8 +20,14 @@ public final class StatusState {
         this.file = file;
     }
 
+    /** State file lives in the workspace root, not next to the config file. */
+    public static Path defaultFile(Path workspaceDir) {
+        return workspaceDir.resolve("status-state.json");
+    }
+
+    /** Convenience overload for callers that don't have an explicit workspace dir. */
     public static Path defaultFile(StatusConfig config) {
-        return config.file.resolveSibling("status-state.json");
+        return defaultFile(config.file.getParent());
     }
 
     static StatusState load(Path file) {

@@ -48,7 +48,7 @@ final class StatusTools {
                         .tableFormat().build(),
                 args -> {
                     StatusConfig config = loadConfig(args);
-                    StatusState state = StatusState.load(StatusState.defaultFile(config));
+                    StatusState state = StatusState.load(StatusState.defaultFile(todoBase(args, config)));
                     Instant now = Instant.now();
                     Instant from = state.mark != null ? state.mark
                             : now.minus(Duration.ofHours(Math.max(1, args.integer("since_hours", 24))));
@@ -95,7 +95,7 @@ final class StatusTools {
                 args -> {
                     StatusConfig config = loadConfig(args);
                     Path base = todoBase(args, config);
-                    StatusState state = StatusState.load(StatusState.defaultFile(config));
+                    StatusState state = StatusState.load(StatusState.defaultFile(todoBase(args, config)));
                     Instant now = Instant.now();
                     boolean bootstrap = args.bool("bootstrap", false) || state.mark == null;
                     Set<String> kinds = filterKinds(args);
