@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.elguardian</groupId>
+    <artifactId>mcp-set-status-parent</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>mcp-set-status-tools</artifactId>
+  <packaging>pom</packaging>
+  <name>mcp-set-status-tools</name>
+  <description>MCP tool modules: status (daily/weekly/monthly) and journal (rollout, event log, work context)</description>
+
+  <modules>
+    <module>mcp-set-status-tool-status</module>
+    <module>mcp-set-status-tool-journal</module>
+  </modules>
+</project>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.elguardian</groupId>
+    <artifactId>mcp-set-status-parent</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>mcp-set-status-libs</artifactId>
+  <packaging>pom</packaging>
+  <name>mcp-set-status-libs</name>
+  <description>Shared libraries: HTTP, JSON, table, connectors, markdown, tool SPI, testkit</description>
+
+  <modules>
+    <module>mcp-set-status-commons</module>
+    <module>mcp-set-status-tool-api</module>
+    <module>mcp-set-status-connectors</module>
+    <module>mcp-set-status-markdown</module>
+    <module>mcp-set-status-testkit</module>
+  </modules>
+</project>
