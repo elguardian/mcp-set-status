@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 /**
  * An item (Jira issue, PR, MR) with all events on it in the fetch window.
@@ -38,15 +39,14 @@ public record ItemEvents(
                 (Event.MERGE.equals(e.kind()) || Event.CLOSE.equals(e.kind()))
                 && e.at() != null && !e.at().isBefore(from) && e.at().isBefore(to)))
             return true;
-        // Jira: a state_change event that transitioned TO the item's current state within
-        // the window, and the current state is a done state. This is correct because if
-        // the item is now in state X (done) and it transitioned TO X during the window,
-        // it was resolved during the window.
+        // Jira: a state_change event within the window whose to_state is a known terminal
+        // state name. Jira changelogs use English state names regardless of UI locale
+        // (e.g. "Resolved" in the changelog even when the UI shows "Resuelta"), so we
+        // check against English terminal names, not the current localized state string.
         return done && events.stream().anyMatch(e ->
                 Event.STATE_CHANGE.equals(e.kind())
                 && e.at() != null && !e.at().isBefore(from) && e.at().isBefore(to)
-                && state != null
-                && state.equals(e.extra() != null ? e.extra().get("to_state") : null));
+                && isTerminalStateName(e.extra() != null ? e.extra().get("to_state") : null));
     }
 
     /**
@@ -72,6 +72,16 @@ public record ItemEvents(
                             : state;
                 })
                 .orElse(done ? "open" : state);
+    }
+
+    // English terminal state names as used in Jira changelogs (locale-independent)
+    private static final Set<String> TERMINAL_STATE_NAMES = Set.of(
+            "resolved", "closed", "merged", "done", "fixed", "verified",
+            "complete", "completed", "won't fix", "wontfix", "duplicate",
+            "obsolete", "invalid", "rejected", "cancelled", "canceled");
+
+    private static boolean isTerminalStateName(String name) {
+        return name != null && TERMINAL_STATE_NAMES.contains(name.toLowerCase());
     }
 
     boolean hasOthersActivity() {

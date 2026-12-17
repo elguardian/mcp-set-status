@@ -88,7 +88,7 @@ final class JournalTools {
                             Files.createDirectories(file.getParent());
                             boolean exists = Files.isRegularFile(file);
                             Files.writeString(file,
-                                    (exists ? "\n" : "# Events — " + entry.getKey() + "\n\n")
+                                    (exists ? "\n" : "= Events — " + entry.getKey() + "\n\n")
                                     + String.join("\n", entry.getValue()) + "\n",
                                     exists ? StandardOpenOption.APPEND : StandardOpenOption.CREATE);
                         }
@@ -305,12 +305,13 @@ final class JournalTools {
     private static String formatEventLine(Event event, ItemEvents item) {
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault());
         String ts = event.at() != null ? fmt.format(event.at()) : "??:??";
-        return String.format("- %s | %s | **%s** %s — %s%s",
+        // AsciiDoc syntax: *bold* for kind, link:url[label] for item link
+        return String.format("- %s | %s | *%s* %s — link:%s[%s] %s%s",
                 ts,
                 item.source() + " " + item.instance(),
                 event.kind(),
                 event.byMe() ? "(me)" : "by " + nvl(event.actor()),
-                "[" + item.id() + "](" + item.url() + ") " + item.title(),
+                item.url(), item.id(), item.title(),
                 event.summary() != null ? " — " + event.summary() : "");
     }
 
