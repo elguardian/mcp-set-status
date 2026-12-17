@@ -15,9 +15,8 @@
   <description>Document builder modules: common interfaces, AsciiDoc and Markdown implementations</description>
 
   <modules>
-    <module>common</module>
+    <module>api</module>
     <module>asciidoc</module>
     <module>markdown</module>
-    <module>factory</module>
   </modules>
 </project>

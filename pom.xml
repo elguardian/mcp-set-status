@@ -112,12 +112,7 @@
       </dependency>
       <dependency>
         <groupId>${project.groupId}</groupId>
-        <artifactId>mcp-set-status-doc-factory</artifactId>
-        <version>${project.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>${project.groupId}</groupId>
-        <artifactId>mcp-set-status-doc-common</artifactId>
+        <artifactId>mcp-set-status-doc-api</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

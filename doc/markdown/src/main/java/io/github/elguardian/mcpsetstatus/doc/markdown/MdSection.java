@@ -1,4 +1,7 @@
 package io.github.elguardian.mcpsetstatus.doc.markdown;
+import io.github.elguardian.mcpsetstatus.doc.List;
+import io.github.elguardian.mcpsetstatus.doc.Item;
+import io.github.elguardian.mcpsetstatus.doc.Section;
 
 import io.github.elguardian.mcpsetstatus.doc.markdown.MdShared;
 import org.commonmark.node.*;
@@ -54,7 +57,7 @@ public final class MdSection implements Section {
     }
 
     @Override
-    public Section append(Consumer<List> builder) {
+    public Section append(Consumer<io.github.elguardian.mcpsetstatus.doc.List> builder) {
         MdList list = new MdList();
         builder.accept(list);
         Node anchor = nextHeadingOrEnd();

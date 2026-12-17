@@ -9,7 +9,7 @@
     <version>1.0.0-SNAPSHOT</version>
   </parent>
 
-  <artifactId>mcp-set-status-doc-common</artifactId>
-  <name>mcp-set-status-doc-common</name>
+  <artifactId>mcp-set-status-doc-api</artifactId>
+  <name>mcp-set-status-doc-api</name>
   <description>Document builder interfaces: Doc, Block, Inline, List, Item, Section — no dependencies</description>
 </project>

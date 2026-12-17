@@ -11,9 +11,9 @@ import java.util.stream.Stream;
  * Document adapter over {@link MdDoc} — supports query methods (sections, taskItems)
  * backed by the commonmark AST. Rendering is handled by {@link MarkdownWriter}.
  */
-final class MarkdownDocument implements Document {
+public final class MarkdownDocument implements Document {
 
-    final MdDoc mdDoc;
+    public final MdDoc mdDoc;
 
     MarkdownDocument(MdDoc mdDoc) { this.mdDoc = mdDoc; }
 
@@ -23,4 +23,7 @@ final class MarkdownDocument implements Document {
     @Override public Stream<Section> sections()          { return mdDoc.sections(); }
     @Override public Optional<Section> section(String h) { return mdDoc.section(h); }
     @Override public Stream<Item> taskItems(Predicate<Section> f) { return mdDoc.taskItems(f); }
+    @Override public Section insertSectionBefore(int level, String newHeading, String... anchors) {
+        return mdDoc.insertSectionBefore(level, newHeading, anchors);
+    }
 }

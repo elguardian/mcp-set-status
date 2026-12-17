@@ -11,6 +11,7 @@ public interface List {
     List unchecked(String text);
     List unchecked(Consumer<Item> builder);
     List checked(String text);
+    List checked(Consumer<Item> builder);
     List item(String text);
     List item(Consumer<Item> builder);
     List item(Item prebuilt);

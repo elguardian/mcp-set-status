@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import io.github.elguardian.mcpsetstatus.commons.json.Json;
+import io.github.elguardian.mcpsetstatus.connectors.ConnectorJson;
 
 /** Stores the mark — the last time the user consumed their status window. */
 public final class StatusState {
@@ -34,13 +35,13 @@ public final class StatusState {
         StatusState s = new StatusState(file);
         try {
             if (Files.isRegularFile(file)) {
-                Object root = StatusJson.parse(Files.readString(file));
+                Object root = ConnectorJson.parse(Files.readString(file));
                 // Try new "mark" key first; fall back to old "last_run" key (migration)
-                String markStr = StatusJson.str(root, "mark");
+                String markStr = ConnectorJson.str(root, "mark");
                 if (markStr == null) {
-                    markStr = StatusJson.str(root, "last_run");
+                    markStr = ConnectorJson.str(root, "last_run");
                 }
-                s.mark = StatusJson.time(markStr);
+                s.mark = ConnectorJson.time(markStr);
             }
         } catch (IOException e) {
             // broken state file — mark stays null, treated as first run

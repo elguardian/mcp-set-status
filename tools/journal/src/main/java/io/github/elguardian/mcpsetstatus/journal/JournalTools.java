@@ -1,7 +1,7 @@
 package io.github.elguardian.mcpsetstatus.journal;
 
-import io.github.elguardian.mcpsetstatus.status.Event;
-import io.github.elguardian.mcpsetstatus.status.ItemEvents;
+import io.github.elguardian.mcpsetstatus.connectors.Event;
+import io.github.elguardian.mcpsetstatus.connectors.ItemEvents;
 import io.github.elguardian.mcpsetstatus.status.StatusConfig;
 import io.github.elguardian.mcpsetstatus.status.StatusSources;
 import io.github.elguardian.mcpsetstatus.status.TodoFiles;

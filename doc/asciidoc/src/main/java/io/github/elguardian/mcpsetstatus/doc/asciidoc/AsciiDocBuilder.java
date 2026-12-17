@@ -24,10 +24,10 @@ public final class AsciiDocBuilder implements DocBuilder {
         return this;
     }
 
-    @Override public DocBuilder taskList(Consumer<List> c) { return addList(c); }
-    @Override public DocBuilder list(Consumer<List> c)     { return addList(c); }
+    @Override public DocBuilder taskList(Consumer<io.github.elguardian.mcpsetstatus.doc.List> c) { return addList(c); }
+    @Override public DocBuilder list(Consumer<io.github.elguardian.mcpsetstatus.doc.List> c)     { return addList(c); }
 
-    private DocBuilder addList(Consumer<List> content) {
+    private DocBuilder addList(Consumer<io.github.elguardian.mcpsetstatus.doc.List> content) {
         DocBuildHelpers.ListBuilder lb = new DocBuildHelpers.ListBuilder();
         content.accept(lb);
         if (!lb.items.isEmpty()) nodes.add(new ListNode(java.util.Collections.unmodifiableList(lb.items)));

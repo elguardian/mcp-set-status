@@ -1,4 +1,9 @@
 package io.github.elguardian.mcpsetstatus.status;
+import io.github.elguardian.mcpsetstatus.connectors.Event;
+import io.github.elguardian.mcpsetstatus.connectors.ItemEvents;
+import io.github.elguardian.mcpsetstatus.connectors.Contributions;
+import io.github.elguardian.mcpsetstatus.connectors.RepoCommits;
+import io.github.elguardian.mcpsetstatus.connectors.ConnectorJson;
 
 import io.github.elguardian.mcpsetstatus.doc.Block;
 
@@ -97,7 +102,7 @@ final class StatusDigest {
         doc.rule();
         doc.para(p -> p.raw("*Window: " + formatInstant(from) + " → " + formatInstant(to) + "*  \n"
                 + "*Sources: " + formatSources(sources) + "*"));
-        return DocFormats.markdownWriter().render(doc.build());
+        try { return DocFormats.markdownWriter().render(doc.build()); } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
     }
 
     // ── bootstrap ────────────────────────────────────────────────────────────
@@ -127,7 +132,7 @@ final class StatusDigest {
 
         doc.rule();
         doc.para(p -> p.raw("*Bootstrap: " + today + "*  \n*Sources: " + formatSources(sources) + "*"));
-        return DocFormats.markdownWriter().render(doc.build());
+        try { return DocFormats.markdownWriter().render(doc.build()); } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
     }
 
     // ── weekly journal ───────────────────────────────────────────────────────
@@ -198,12 +203,12 @@ final class StatusDigest {
 
         doc.rule();
         doc.para(p -> p.raw("_Window: " + fromDate + " → " + toDate + "_ +\n_Sources: " + formatSources(sources) + "_"));
-        return DocFormats.asciidocWriter().render(doc.build());
+        try { return DocFormats.asciidocWriter().render(doc.build()); } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
     }
 
     // ── monthly log ──────────────────────────────────────────────────────────
 
-    static String monthMarkdown(StatusSources.Contributions githubContribs,
+    static String monthMarkdown(Contributions githubContribs,
             List<ItemEvents> jiraItems, List<ItemEvents> gitlabItems,
             Map<String, String> sources, YearMonth month) {
         String title = month.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + month.getYear();
@@ -216,12 +221,12 @@ final class StatusDigest {
             doc.h2("Pull requests I opened (" + prs.size() + ")");
             if (!prs.isEmpty()) {
                 doc.list(list -> prs.forEach(pr -> {
-                    Object pullRequest = StatusJson.at(pr, "pullRequest");
-                    String repo = StatusJson.str(pullRequest, "repository", "nameWithOwner");
-                    String num = StatusJson.str(pullRequest, "number");
-                    String prTitle = StatusJson.str(pullRequest, "title");
-                    String url = StatusJson.str(pullRequest, "url");
-                    String state = StatusJson.str(pullRequest, "state");
+                    Object pullRequest = ConnectorJson.at(pr, "pullRequest");
+                    String repo = ConnectorJson.str(pullRequest, "repository", "nameWithOwner");
+                    String num = ConnectorJson.str(pullRequest, "number");
+                    String prTitle = ConnectorJson.str(pullRequest, "title");
+                    String url = ConnectorJson.str(pullRequest, "url");
+                    String state = ConnectorJson.str(pullRequest, "state");
                     list.item(i -> i.link(url, repo + "#" + num)
                             .text(" " + safe(prTitle) + " — " + (state != null ? state.toLowerCase() : "?")));
                 }));
@@ -232,15 +237,15 @@ final class StatusDigest {
             doc.h2("Code reviews I gave (" + reviews.size() + ")");
             if (!reviews.isEmpty()) {
                 doc.list(list -> reviews.forEach(rv -> {
-                    Object pullRequest = StatusJson.at(rv, "pullRequest");
-                    Object review = StatusJson.at(rv, "pullRequestReview");
-                    String repo = StatusJson.str(pullRequest, "repository", "nameWithOwner");
-                    String num = StatusJson.str(pullRequest, "number");
-                    String prTitle = StatusJson.str(pullRequest, "title");
-                    String url = StatusJson.str(pullRequest, "url");
-                    String reviewUrl = StatusJson.str(review, "url");
-                    String state = StatusJson.str(review, "state");
-                    String body = StatusJson.excerpt(StatusJson.str(review, "body"));
+                    Object pullRequest = ConnectorJson.at(rv, "pullRequest");
+                    Object review = ConnectorJson.at(rv, "pullRequestReview");
+                    String repo = ConnectorJson.str(pullRequest, "repository", "nameWithOwner");
+                    String num = ConnectorJson.str(pullRequest, "number");
+                    String prTitle = ConnectorJson.str(pullRequest, "title");
+                    String url = ConnectorJson.str(pullRequest, "url");
+                    String reviewUrl = ConnectorJson.str(review, "url");
+                    String state = ConnectorJson.str(review, "state");
+                    String body = ConnectorJson.excerpt(ConnectorJson.str(review, "body"));
                     StringBuilder detail = new StringBuilder(state != null ? state.toLowerCase() : "reviewed");
                     if (body != null && !body.isBlank()) detail.append(" — ").append(body);
                     if (reviewUrl != null) detail.append(" → [link](").append(reviewUrl).append(")");
@@ -251,8 +256,8 @@ final class StatusDigest {
             }
             totalReviews = reviews.size();
 
-            List<StatusSources.RepoCommits> commits = githubContribs.commits();
-            int total = commits.stream().mapToInt(StatusSources.RepoCommits::count).sum();
+            List<RepoCommits> commits = githubContribs.commits();
+            int total = commits.stream().mapToInt(RepoCommits::count).sum();
             doc.h2("Commits (" + total + " across " + commits.size() + " repositories)");
             if (!commits.isEmpty()) {
                 String login = githubContribs.login();
@@ -305,23 +310,24 @@ final class StatusDigest {
                 + fCommits + " commits · " + fJiraIssues + " Jira issues · "
                 + fJiraComments + " Jira comments*  \n"
                 + "*Sources: " + formatSources(sources) + "*"));
-        return DocFormats.asciidocWriter().render(doc.build());
+        try { return DocFormats.asciidocWriter().render(doc.build()); } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
     }
 
     // ── add_task helpers ──────────────────────────────────────────────────────
 
     static String minimalTodoFile(LocalDate today, String task) throws java.io.IOException {
-        return DocFormats.markdownWriter().render(
+        try { return DocFormats.markdownWriter().render(
                 DocFormats.markdown().h1("TODO " + today).h2("My tasks")
-                        .taskList(list -> list.unchecked(task)).build());
+                        .taskList(list -> list.unchecked(task)).build()); } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
     }
 
     static String insertTask(String content, String task) throws java.io.IOException {
-        io.github.elguardian.mcpsetstatus.doc.Document doc = DocFormats.markdownParser().parse(content);
-        doc.section("My tasks")
-                .orElseGet(() -> doc.insertSectionBefore(2, "My tasks", "New", "FYI"))
+        io.github.elguardian.mcpsetstatus.doc.markdown.MarkdownDocument mdDoc =
+                (io.github.elguardian.mcpsetstatus.doc.markdown.MarkdownDocument) DocFormats.markdownParser().parse(content);
+        mdDoc.mdDoc.section("My tasks")
+                .orElseGet(() -> mdDoc.mdDoc.insertSectionBefore(2, "My tasks", "New", "FYI"))
                 .append(MdItem.unchecked(task));
-        return DocFormats.markdownWriter().render(doc);
+        try { return DocFormats.markdownWriter().render(mdDoc); } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
     }
 
     // ── item helpers ──────────────────────────────────────────────────────────

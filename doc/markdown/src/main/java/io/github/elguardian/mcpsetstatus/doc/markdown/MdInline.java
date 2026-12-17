@@ -1,4 +1,6 @@
 package io.github.elguardian.mcpsetstatus.doc.markdown;
+import io.github.elguardian.mcpsetstatus.doc.Block;
+import io.github.elguardian.mcpsetstatus.doc.Inline;
 
 import io.github.elguardian.mcpsetstatus.doc.markdown.MdShared;
 import org.commonmark.node.*;

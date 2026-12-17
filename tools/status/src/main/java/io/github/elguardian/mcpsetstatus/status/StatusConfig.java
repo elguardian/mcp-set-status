@@ -1,4 +1,6 @@
 package io.github.elguardian.mcpsetstatus.status;
+import io.github.elguardian.mcpsetstatus.tool.Secrets;
+import io.github.elguardian.mcpsetstatus.connectors.ConnectorJson;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -17,11 +19,11 @@ public final class StatusConfig {
 
     public record Instance(String kind, String name, String url, String tokenEnv, String userEnv, String jql, List<String> ignore) {
         String token() {
-            return StatusJson.secret(tokenEnv);
+            return Secrets.get(tokenEnv);
         }
 
         String user() {
-            return StatusJson.secret(userEnv);
+            return Secrets.get(userEnv);
         }
     }
 
@@ -34,7 +36,7 @@ public final class StatusConfig {
     }
 
     public static Path defaultFile() {
-        String env = StatusJson.secret("MCPSETSTATUS_CONFIG");
+        String env = Secrets.get("MCPSETSTATUS_CONFIG");
         return env != null ? Path.of(env)
                 : Path.of(System.getProperty("user.home"), ".mcp-set-tools", "status.json");
     }
@@ -47,45 +49,45 @@ public final class StatusConfig {
     public static StatusConfig load(Path file) throws IOException {
         StatusConfig c = new StatusConfig(file);
         if (Files.isRegularFile(file)) {
-            Object root = StatusJson.parse(Files.readString(file));
+            Object root = ConnectorJson.parse(Files.readString(file));
             for (String kind : List.of("jira", "github", "gitlab")) {
-                for (Object o : StatusJson.list(root, kind)) {
-                    String url = StatusJson.str(o, kind.equals("github") ? "api_url" : "url");
+                for (Object o : ConnectorJson.list(root, kind)) {
+                    String url = ConnectorJson.str(o, kind.equals("github") ? "api_url" : "url");
                     if (url == null) {
                         url = kind.equals("github") ? "https://api.github.com" : kind.equals("gitlab") ? "https://gitlab.com" : null;
                     }
                     if (url == null) {
                         throw new IOException(file + ": a jira entry needs \"url\"");
                     }
-                    String token = StatusJson.str(o, "token_env");
+                    String token = ConnectorJson.str(o, "token_env");
                     if (token == null) {
                         throw new IOException(file + ": " + kind + " " + url + " needs \"token_env\" (the name of the "
                                 + "environment variable holding the token)");
                     }
                     List<String> ignore = new ArrayList<>();
-                    StatusJson.list(o, "ignore_repos").forEach(x -> ignore.add(x.toString()));
-                    c.instances.add(new Instance(kind, StatusJson.str(o, "name") != null ? StatusJson.str(o, "name")
-                            : host(url), url.replaceAll("/+$", ""), token, StatusJson.str(o, "user_env"), StatusJson.str(o, "jql"),
+                    ConnectorJson.list(o, "ignore_repos").forEach(x -> ignore.add(x.toString()));
+                    c.instances.add(new Instance(kind, ConnectorJson.str(o, "name") != null ? ConnectorJson.str(o, "name")
+                            : host(url), url.replaceAll("/+$", ""), token, ConnectorJson.str(o, "user_env"), ConnectorJson.str(o, "jql"),
                             ignore));
                 }
             }
-            String todoDirStr = StatusJson.str(root, "todo_dir");
+            String todoDirStr = ConnectorJson.str(root, "todo_dir");
             c.todoDir = todoDirStr != null
                     ? Path.of(todoDirStr.replace("~", System.getProperty("user.home")))
                     : defaultTodoDir();
             return c;
         }
         c.todoDir = defaultTodoDir();
-        String jira = StatusJson.secret("JIRA_URL");
-        if (jira != null && StatusJson.secret("JIRA_TOKEN") != null) {
+        String jira = Secrets.get("JIRA_URL");
+        if (jira != null && Secrets.get("JIRA_TOKEN") != null) {
             c.instances.add(new Instance("jira", host(jira), jira.replaceAll("/+$", ""), "JIRA_TOKEN", "JIRA_USER", null, List.of()));
         }
-        String gh = StatusJson.secret("GITHUB_TOKEN") != null ? "GITHUB_TOKEN" : StatusJson.secret("GH_TOKEN") != null ? "GH_TOKEN" : null;
+        String gh = Secrets.get("GITHUB_TOKEN") != null ? "GITHUB_TOKEN" : Secrets.get("GH_TOKEN") != null ? "GH_TOKEN" : null;
         if (gh != null) {
             c.instances.add(new Instance("github", "github.com", "https://api.github.com", gh, null, null, List.of()));
         }
-        if (StatusJson.secret("GITLAB_TOKEN") != null) {
-            String url = StatusJson.secret("GITLAB_URL") != null ? StatusJson.secret("GITLAB_URL") : "https://gitlab.com";
+        if (Secrets.get("GITLAB_TOKEN") != null) {
+            String url = Secrets.get("GITLAB_URL") != null ? Secrets.get("GITLAB_URL") : "https://gitlab.com";
             c.instances.add(new Instance("gitlab", host(url), url.replaceAll("/+$", ""), "GITLAB_TOKEN", null, null, List.of()));
         }
         return c;

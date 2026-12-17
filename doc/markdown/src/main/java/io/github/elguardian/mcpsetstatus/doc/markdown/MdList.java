@@ -1,4 +1,6 @@
 package io.github.elguardian.mcpsetstatus.doc.markdown;
+import io.github.elguardian.mcpsetstatus.doc.Item;
+import io.github.elguardian.mcpsetstatus.doc.List;
 
 import io.github.elguardian.mcpsetstatus.doc.markdown.MdShared;
 import org.commonmark.node.BulletList;
@@ -32,6 +34,14 @@ public final class MdList implements List {
     @Override
     public List checked(String text) {
         node.appendChild(((MdItem) MdItem.checked(text)).node);
+        return this;
+    }
+
+    @Override
+    public List checked(Consumer<Item> builder) {
+        MdItem item = new MdItem(MdShared.taskItem(true));
+        builder.accept(item);
+        node.appendChild(item.node);
         return this;
     }
 

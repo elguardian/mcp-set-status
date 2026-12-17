@@ -1,4 +1,9 @@
 package io.github.elguardian.mcpsetstatus.status;
+import io.github.elguardian.mcpsetstatus.connectors.Event;
+import io.github.elguardian.mcpsetstatus.connectors.ItemEvents;
+import io.github.elguardian.mcpsetstatus.connectors.Contributions;
+import io.github.elguardian.mcpsetstatus.connectors.RepoCommits;
+import io.github.elguardian.mcpsetstatus.connectors.ConnectorJson;
 
 import io.github.elguardian.mcpsetstatus.connectors.JiraApi;
 import io.github.elguardian.mcpsetstatus.tool.Tool;
@@ -283,7 +288,7 @@ final class StatusTools {
                             .filter(i -> kinds.contains(i.kind())).toList();
                     if (instances.isEmpty()) throw noInstances(config);
                     Map<String, String> sources = new LinkedHashMap<>();
-                    StatusSources.Contributions githubContribs = null;
+                    Contributions githubContribs = null;
                     List<ItemEvents> jiraItems = new ArrayList<>();
                     List<ItemEvents> gitlabItems = new ArrayList<>();
                     int idx = 0;
@@ -325,7 +330,7 @@ final class StatusTools {
                     int prs = githubContribs != null ? githubContribs.prs().size() : 0;
                     int reviews = githubContribs != null ? githubContribs.reviews().size() : 0;
                     int commits = githubContribs != null
-                            ? githubContribs.commits().stream().mapToInt(StatusSources.RepoCommits::count).sum() : 0;
+                            ? githubContribs.commits().stream().mapToInt(RepoCommits::count).sum() : 0;
                     m.put("prs", prs);
                     m.put("reviews", reviews);
                     m.put("commits", commits);
@@ -387,8 +392,8 @@ final class StatusTools {
                             + "created,updated,duedate,fixVersions,labels,comment,attachment,"
                             + "issuelinks,subtasks,customfield_10886";
                     Object issue = api.issue(key, fields, "changelog,renderedFields");
-                    Object f = StatusJson.at(issue, "fields");
-                    Object rendered = StatusJson.at(issue, "renderedFields");
+                    Object f = ConnectorJson.at(issue, "fields");
+                    Object rendered = ConnectorJson.at(issue, "renderedFields");
                     if (f == null) throw new ToolException("Issue not found: " + key);
 
                     args.progress(1, 3, "building markdown");
@@ -405,42 +410,42 @@ final class StatusTools {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("file", file.toString());
                     m.put("key", key);
-                    m.put("summary", StatusJson.str(f, "summary"));
-                    m.put("comments", StatusJson.list(f, "comment", "comments").size());
-                    m.put("attachments", StatusJson.list(f, "attachment").size());
-                    m.put("issue_links", StatusJson.list(f, "issuelinks").size());
-                    m.put("changelog_entries", StatusJson.list(issue, "changelog", "histories").size());
+                    m.put("summary", ConnectorJson.str(f, "summary"));
+                    m.put("comments", ConnectorJson.list(f, "comment", "comments").size());
+                    m.put("attachments", ConnectorJson.list(f, "attachment").size());
+                    m.put("issue_links", ConnectorJson.list(f, "issuelinks").size());
+                    m.put("changelog_entries", ConnectorJson.list(issue, "changelog", "histories").size());
                     return m;
                 });
     }
 
     private static String buildIssueMarkdown(String key, Object issue, Object f, Object rendered, String jiraBase) {
         StringBuilder sb = new StringBuilder();
-        String summary = StatusJson.str(f, "summary");
+        String summary = ConnectorJson.str(f, "summary");
         sb.append("# ").append(key).append(" — ").append(nvl(summary)).append("\n\n");
 
         // Header fields
-        sb.append("**Status**: ").append(nvl(StatusJson.str(f, "status", "name")));
-        sb.append(" · **Priority**: ").append(nvl(StatusJson.str(f, "priority", "name")));
-        sb.append(" · **Type**: ").append(nvl(StatusJson.str(f, "issuetype", "name"))).append("  \n");
-        sb.append("**Assignee**: ").append(nvl(displayName(StatusJson.at(f, "assignee"))));
-        sb.append(" · **Reporter**: ").append(nvl(displayName(StatusJson.at(f, "reporter")))).append("  \n");
-        sb.append("**Created**: ").append(isoDate(StatusJson.str(f, "created")));
-        sb.append(" · **Updated**: ").append(isoDate(StatusJson.str(f, "updated")));
-        String due = StatusJson.str(f, "duedate");
+        sb.append("**Status**: ").append(nvl(ConnectorJson.str(f, "status", "name")));
+        sb.append(" · **Priority**: ").append(nvl(ConnectorJson.str(f, "priority", "name")));
+        sb.append(" · **Type**: ").append(nvl(ConnectorJson.str(f, "issuetype", "name"))).append("  \n");
+        sb.append("**Assignee**: ").append(nvl(displayName(ConnectorJson.at(f, "assignee"))));
+        sb.append(" · **Reporter**: ").append(nvl(displayName(ConnectorJson.at(f, "reporter")))).append("  \n");
+        sb.append("**Created**: ").append(isoDate(ConnectorJson.str(f, "created")));
+        sb.append(" · **Updated**: ").append(isoDate(ConnectorJson.str(f, "updated")));
+        String due = ConnectorJson.str(f, "duedate");
         if (due != null) sb.append(" · **Due**: ").append(due);
         sb.append("  \n");
-        List<?> fixVersions = StatusJson.list(f, "fixVersions");
+        List<?> fixVersions = ConnectorJson.list(f, "fixVersions");
         if (!fixVersions.isEmpty()) {
             sb.append("**Fix Versions**: ")
-              .append(fixVersions.stream().map(v -> StatusJson.str(v, "name")).filter(s -> s != null)
+              .append(fixVersions.stream().map(v -> ConnectorJson.str(v, "name")).filter(s -> s != null)
                       .reduce((a, b) -> a + ", " + b).orElse("")).append("  \n");
         }
         // Target release custom field
-        String targetRelease = StatusJson.str(f, "customfield_10886", "name");
-        if (targetRelease == null) targetRelease = StatusJson.str(f, "customfield_10886");
+        String targetRelease = ConnectorJson.str(f, "customfield_10886", "name");
+        if (targetRelease == null) targetRelease = ConnectorJson.str(f, "customfield_10886");
         if (targetRelease != null) sb.append("**Target Release**: ").append(targetRelease).append("  \n");
-        List<?> labels = StatusJson.list(f, "labels");
+        List<?> labels = ConnectorJson.list(f, "labels");
         if (!labels.isEmpty()) {
             sb.append("**Labels**: ").append(labels.stream().map(Object::toString)
                     .reduce((a, b) -> a + ", " + b).orElse("")).append("  \n");
@@ -449,26 +454,26 @@ final class StatusTools {
 
         // Description
         sb.append("## Description\n\n");
-        Object descRaw = StatusJson.at(f, "description");
-        String descRendered = StatusJson.str(rendered, "description");
-        String description = StatusJson.bodyText(descRaw);
+        Object descRaw = ConnectorJson.at(f, "description");
+        String descRendered = ConnectorJson.str(rendered, "description");
+        String description = ConnectorJson.bodyText(descRaw);
         if (description.isEmpty() && descRendered != null) description = stripHtml(descRendered);
         sb.append(description.isEmpty() ? "*No description.*" : description).append("\n\n");
 
         // Issue links
-        List<?> links = StatusJson.list(f, "issuelinks");
+        List<?> links = ConnectorJson.list(f, "issuelinks");
         if (!links.isEmpty()) {
             sb.append("## Issue Links\n\n");
             for (Object link : links) {
-                Object type = StatusJson.at(link, "type");
-                Object inward = StatusJson.at(link, "inwardIssue");
-                Object outward = StatusJson.at(link, "outwardIssue");
+                Object type = ConnectorJson.at(link, "type");
+                Object inward = ConnectorJson.at(link, "inwardIssue");
+                Object outward = ConnectorJson.at(link, "outwardIssue");
                 Object linked = inward != null ? inward : outward;
-                String relation = inward != null ? StatusJson.str(type, "inward") : StatusJson.str(type, "outward");
+                String relation = inward != null ? ConnectorJson.str(type, "inward") : ConnectorJson.str(type, "outward");
                 if (linked == null) continue;
-                String lKey = StatusJson.str(linked, "key");
-                String lTitle = StatusJson.str(linked, "fields", "summary");
-                String lStatus = StatusJson.str(linked, "fields", "status", "name");
+                String lKey = ConnectorJson.str(linked, "key");
+                String lTitle = ConnectorJson.str(linked, "fields", "summary");
+                String lStatus = ConnectorJson.str(linked, "fields", "status", "name");
                 sb.append("- **").append(nvl(relation)).append("** [").append(nvl(lKey)).append("](")
                   .append(jiraBase).append("/browse/").append(nvl(lKey)).append(") ")
                   .append(nvl(lTitle)).append(" — ").append(nvl(lStatus)).append("\n");
@@ -477,13 +482,13 @@ final class StatusTools {
         }
 
         // Subtasks
-        List<?> subtasks = StatusJson.list(f, "subtasks");
+        List<?> subtasks = ConnectorJson.list(f, "subtasks");
         if (!subtasks.isEmpty()) {
             sb.append("## Subtasks\n\n");
             for (Object sub : subtasks) {
-                String sKey = StatusJson.str(sub, "key");
-                String sTitle = StatusJson.str(sub, "fields", "summary");
-                String sStatus = StatusJson.str(sub, "fields", "status", "name");
+                String sKey = ConnectorJson.str(sub, "key");
+                String sTitle = ConnectorJson.str(sub, "fields", "summary");
+                String sStatus = ConnectorJson.str(sub, "fields", "status", "name");
                 sb.append("- [").append(nvl(sKey)).append("](").append(jiraBase).append("/browse/").append(nvl(sKey))
                   .append(") ").append(nvl(sTitle)).append(" — ").append(nvl(sStatus)).append("\n");
             }
@@ -491,15 +496,15 @@ final class StatusTools {
         }
 
         // Attachments
-        List<?> attachments = StatusJson.list(f, "attachment");
+        List<?> attachments = ConnectorJson.list(f, "attachment");
         if (!attachments.isEmpty()) {
             sb.append("## Attachments\n\n");
             for (Object a : attachments) {
-                String name = StatusJson.str(a, "filename");
-                String size = formatBytes(StatusJson.str(a, "size"));
-                String url = StatusJson.str(a, "content");
-                String by = displayName(StatusJson.at(a, "author"));
-                String date = isoDate(StatusJson.str(a, "created"));
+                String name = ConnectorJson.str(a, "filename");
+                String size = formatBytes(ConnectorJson.str(a, "size"));
+                String url = ConnectorJson.str(a, "content");
+                String by = displayName(ConnectorJson.at(a, "author"));
+                String date = isoDate(ConnectorJson.str(a, "created"));
                 sb.append("- **").append(nvl(name)).append("** (").append(size).append(")")
                   .append(by != null ? " — by " + by : "")
                   .append(" — ").append(date);
@@ -513,9 +518,9 @@ final class StatusTools {
         java.util.regex.Pattern prPattern = java.util.regex.Pattern.compile(
                 "https?://(?:github\\.com/[\\w./-]+/(?:pull|issues)/\\d+|gitlab[.\\w]*/[\\w./-]+/-/merge_requests/\\d+)");
         java.util.LinkedHashSet<String> prLinks = new java.util.LinkedHashSet<>();
-        addPrLinks(prLinks, prPattern, StatusJson.bodyText(StatusJson.at(f, "description")));
-        for (Object c : StatusJson.list(f, "comment", "comments")) {
-            addPrLinks(prLinks, prPattern, StatusJson.str(c, "body"));
+        addPrLinks(prLinks, prPattern, ConnectorJson.bodyText(ConnectorJson.at(f, "description")));
+        for (Object c : ConnectorJson.list(f, "comment", "comments")) {
+            addPrLinks(prLinks, prPattern, ConnectorJson.str(c, "body"));
         }
         if (!prLinks.isEmpty()) {
             sb.append("## Related Pull Requests / Merge Requests\n\n");
@@ -524,18 +529,18 @@ final class StatusTools {
         }
 
         // Changelog — at the root of the issue object, not inside fields
-        List<?> histories = StatusJson.list(issue, "changelog", "histories");
+        List<?> histories = ConnectorJson.list(issue, "changelog", "histories");
         if (!histories.isEmpty()) {
             sb.append("## Changelog\n\n");
             sb.append("| Date | Author | Field | Change |\n");
             sb.append("|------|--------|-------|--------|\n");
             for (Object h : histories) {
-                String date = isoDate(StatusJson.str(h, "created"));
-                String author = displayName(StatusJson.at(h, "author"));
-                for (Object item : StatusJson.list(h, "items")) {
-                    String field = StatusJson.str(item, "field");
-                    String from = cap(StatusJson.str(item, "fromString"), 80);
-                    String to   = cap(StatusJson.str(item, "toString"),   80);
+                String date = isoDate(ConnectorJson.str(h, "created"));
+                String author = displayName(ConnectorJson.at(h, "author"));
+                for (Object item : ConnectorJson.list(h, "items")) {
+                    String field = ConnectorJson.str(item, "field");
+                    String from = cap(ConnectorJson.str(item, "fromString"), 80);
+                    String to   = cap(ConnectorJson.str(item, "toString"),   80);
                     sb.append("| ").append(nvl(date))
                       .append(" | ").append(nvl(author))
                       .append(" | ").append(nvl(field))
@@ -547,19 +552,19 @@ final class StatusTools {
         }
 
         // Comments
-        List<?> comments = StatusJson.list(f, "comment", "comments");
+        List<?> comments = ConnectorJson.list(f, "comment", "comments");
         sb.append("## Comments (").append(comments.size()).append(")\n\n");
         if (comments.isEmpty()) {
             sb.append("*No comments.*\n\n");
         } else {
             for (Object c : comments) {
-                String author = displayName(StatusJson.at(c, "author"));
-                String date = isoDate(StatusJson.str(c, "created"));
-                String updated = StatusJson.str(c, "updated");
-                String body = StatusJson.bodyText(StatusJson.at(c, "body"));
-                if (body.isEmpty()) body = StatusJson.str(c, "body"); // raw fallback
+                String author = displayName(ConnectorJson.at(c, "author"));
+                String date = isoDate(ConnectorJson.str(c, "created"));
+                String updated = ConnectorJson.str(c, "updated");
+                String body = ConnectorJson.bodyText(ConnectorJson.at(c, "body"));
+                if (body.isEmpty()) body = ConnectorJson.str(c, "body"); // raw fallback
                 sb.append("### ").append(nvl(author)).append(" — ").append(nvl(date));
-                if (updated != null && !updated.equals(StatusJson.str(c, "created"))) {
+                if (updated != null && !updated.equals(ConnectorJson.str(c, "created"))) {
                     sb.append(" *(updated ").append(isoDate(updated)).append(")*");
                 }
                 sb.append("\n\n").append(body != null ? body : "*empty*").append("\n\n---\n\n");
@@ -579,8 +584,8 @@ final class StatusTools {
 
     private static String displayName(Object user) {
         if (user == null) return null;
-        String dn = StatusJson.str(user, "displayName");
-        return dn != null ? dn : StatusJson.str(user, "name");
+        String dn = ConnectorJson.str(user, "displayName");
+        return dn != null ? dn : ConnectorJson.str(user, "name");
     }
 
     private static String isoDate(String s) {

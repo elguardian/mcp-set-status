@@ -24,6 +24,10 @@
     </dependency>
     <dependency>
       <groupId>${project.groupId}</groupId>
+      <artifactId>mcp-set-status-connectors-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
       <artifactId>mcp-set-status-connectors-jira</artifactId>
     </dependency>
     <dependency>
@@ -39,9 +43,17 @@
       <artifactId>mcp-set-status-testkit</artifactId>
       <scope>test</scope>
     </dependency>
-      <dependency>
+    <dependency>
       <groupId>${project.groupId}</groupId>
-      <artifactId>mcp-set-status-doc-factory</artifactId>
+      <artifactId>mcp-set-status-doc-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>mcp-set-status-doc-asciidoc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>mcp-set-status-doc-markdown</artifactId>
     </dependency>
   </dependencies>
 </project>

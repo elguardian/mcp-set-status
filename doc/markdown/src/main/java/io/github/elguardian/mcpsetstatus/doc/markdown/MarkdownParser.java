@@ -13,6 +13,6 @@ public final class MarkdownParser implements DocParser {
     @Override
     public Document parse(InputStream in) throws IOException {
         String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        return new MarkdownDocument((MdDoc) MdDoc.parse(text));
+        return new MarkdownDocument(MdDoc.parse(text));
     }
 }

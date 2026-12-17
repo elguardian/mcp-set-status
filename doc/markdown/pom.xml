@@ -16,7 +16,7 @@
   <dependencies>
     <dependency>
       <groupId>${project.groupId}</groupId>
-      <artifactId>mcp-set-status-doc-common</artifactId>
+      <artifactId>mcp-set-status-doc-api</artifactId>
     </dependency>
     <dependency>
       <groupId>org.commonmark</groupId>

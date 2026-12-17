@@ -39,22 +39,23 @@ public final class DocBuildHelpers {
         }
     }
 
-    public static final class ListBuilder implements List {
+    public static final class ListBuilder implements io.github.elguardian.mcpsetstatus.doc.List {
         public final java.util.List<TaskItemNode> items = new ArrayList<>();
 
-        @Override public List unchecked(String text)            { return item(false, text, null); }
-        @Override public List unchecked(Consumer<Item> builder) { return item(false, null, builder); }
-        @Override public List checked(String text)              { return item(true, text, null); }
-        @Override public List item(String text)                 { return item(false, text, null); }
-        @Override public List item(Consumer<Item> builder)      { return item(false, null, builder); }
+        @Override public io.github.elguardian.mcpsetstatus.doc.List unchecked(String text)            { return item(false, text, null); }
+        @Override public io.github.elguardian.mcpsetstatus.doc.List unchecked(Consumer<Item> builder) { return item(false, null, builder); }
+        @Override public io.github.elguardian.mcpsetstatus.doc.List checked(String text)              { return item(true, text, null); }
+        @Override public io.github.elguardian.mcpsetstatus.doc.List checked(Consumer<Item> builder)   { return item(true, null, builder); }
+        @Override public io.github.elguardian.mcpsetstatus.doc.List item(String text)                 { return item(false, text, null); }
+        @Override public io.github.elguardian.mcpsetstatus.doc.List item(Consumer<Item> builder)      { return item(false, null, builder); }
 
         @Override
-        public List item(Item prebuilt) {
+        public io.github.elguardian.mcpsetstatus.doc.List item(Item prebuilt) {
             if (prebuilt instanceof ItemBuilder ib) items.add(ib.build());
             return this;
         }
 
-        private List item(boolean checked, String text, Consumer<Item> builder) {
+        private io.github.elguardian.mcpsetstatus.doc.List item(boolean checked, String text, Consumer<Item> builder) {
             ItemBuilder ib = new ItemBuilder(checked);
             if (text != null) ib.text(text);
             if (builder != null) builder.accept(ib);

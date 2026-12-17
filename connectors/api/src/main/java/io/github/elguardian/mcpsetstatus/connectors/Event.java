@@ -1,4 +1,4 @@
-package io.github.elguardian.mcpsetstatus.status;
+package io.github.elguardian.mcpsetstatus.connectors;
 
 import java.time.Instant;
 import java.util.Map;
@@ -26,19 +26,19 @@ public record Event(
     public static final String FIELD_CHANGE = "field_change";
     public static final String CREATED = "created";
 
-    Event(String kind, String actor, boolean byMe, Instant at, String summary, String url) {
+    public Event(String kind, String actor, boolean byMe, Instant at, String summary, String url) {
         this(kind, actor, byMe, at, summary, url, Map.of());
     }
 
-    static Event of(String kind, String actor, boolean byMe, Instant at, String summary) {
+    public static Event of(String kind, String actor, boolean byMe, Instant at, String summary) {
         return new Event(kind, actor, byMe, at, summary, null, Map.of());
     }
 
-    static Event withUrl(String kind, String actor, boolean byMe, Instant at, String summary, String url) {
+    public static Event withUrl(String kind, String actor, boolean byMe, Instant at, String summary, String url) {
         return new Event(kind, actor, byMe, at, summary, url, Map.of());
     }
 
-    static Event withExtra(String kind, String actor, boolean byMe, Instant at, String summary,
+    public static Event withExtra(String kind, String actor, boolean byMe, Instant at, String summary,
             String url, Map<String, String> extra) {
         return new Event(kind, actor, byMe, at, summary, url, extra != null ? extra : Map.of());
     }
