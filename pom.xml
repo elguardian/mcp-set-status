@@ -56,11 +56,7 @@
         <artifactId>mcp-set-status-connectors</artifactId>
         <version>${project.version}</version>
       </dependency>
-      <dependency>
-        <groupId>${project.groupId}</groupId>
-        <artifactId>mcp-set-status-markdown</artifactId>
-        <version>${project.version}</version>
-      </dependency>
+
       <dependency>
         <groupId>${project.groupId}</groupId>
         <artifactId>mcp-set-status-testkit</artifactId>
@@ -98,7 +94,17 @@
       </dependency>
       <dependency>
         <groupId>${project.groupId}</groupId>
-        <artifactId>mcp-set-status-asciidoc</artifactId>
+        <artifactId>mcp-set-status-doc-common</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>mcp-set-status-doc-asciidoc</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>mcp-set-status-doc-markdown</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

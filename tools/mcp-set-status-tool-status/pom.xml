@@ -33,11 +33,15 @@
     </dependency>
     <dependency>
       <groupId>${project.groupId}</groupId>
-      <artifactId>mcp-set-status-markdown</artifactId>
+      <artifactId>mcp-set-status-doc-common</artifactId>
     </dependency>
     <dependency>
       <groupId>${project.groupId}</groupId>
-      <artifactId>mcp-set-status-asciidoc</artifactId>
+      <artifactId>mcp-set-status-doc-asciidoc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>mcp-set-status-doc-markdown</artifactId>
     </dependency>
   </dependencies>
 </project>

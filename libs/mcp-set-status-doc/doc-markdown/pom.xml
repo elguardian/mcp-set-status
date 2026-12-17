@@ -5,15 +5,19 @@
 
   <parent>
     <groupId>io.github.elguardian</groupId>
-    <artifactId>mcp-set-status-libs</artifactId>
+    <artifactId>mcp-set-status-doc</artifactId>
     <version>1.0.0-SNAPSHOT</version>
   </parent>
 
-  <artifactId>mcp-set-status-markdown</artifactId>
-  <name>mcp-set-status-markdown</name>
-  <description>Fluent CommonMark document API: build, parse, query and mutate markdown documents</description>
+  <artifactId>mcp-set-status-doc-markdown</artifactId>
+  <name>mcp-set-status-doc-markdown</name>
+  <description>Markdown document builder and parser — backed by commonmark</description>
 
   <dependencies>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>mcp-set-status-doc-common</artifactId>
+    </dependency>
     <dependency>
       <groupId>org.commonmark</groupId>
       <artifactId>commonmark</artifactId>
@@ -21,11 +25,6 @@
     <dependency>
       <groupId>org.commonmark</groupId>
       <artifactId>commonmark-ext-task-list-items</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.junit.jupiter</groupId>
-      <artifactId>junit-jupiter-api</artifactId>
-      <scope>test</scope>
     </dependency>
   </dependencies>
 </project>

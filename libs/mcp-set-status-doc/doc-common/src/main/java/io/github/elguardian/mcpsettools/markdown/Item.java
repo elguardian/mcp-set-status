@@ -7,10 +7,11 @@ public interface Item {
 
     // ── factories ─────────────────────────────────────────────────────────────
 
-    static Item unchecked(String text)     { return MdItem.unchecked(text); }
-    static Item checked(String text)       { return MdItem.checked(text); }
-    static Item plain(String text)         { return MdItem.plain(text); }
-    static Item parse(String markdownLine) { return MdItem.parse(markdownLine); }
+    /** @deprecated Use {@code MdItem.unchecked(text)} or {@code AdocItem.unchecked(text)}. */
+    @Deprecated static Item unchecked(String text)     { throw new UnsupportedOperationException("Use MdItem or AdocItem"); }
+    @Deprecated static Item checked(String text)       { throw new UnsupportedOperationException("Use MdItem or AdocItem"); }
+    @Deprecated static Item plain(String text)         { throw new UnsupportedOperationException("Use MdItem or AdocItem"); }
+    @Deprecated static Item parse(String markdownLine) { throw new UnsupportedOperationException("Use MdItem.parse()"); }
 
     // ── inline builder ────────────────────────────────────────────────────────
 

@@ -5,13 +5,19 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-/** Entry point for building, parsing, querying and mutating CommonMark markdown documents. */
+/**
+ * Entry point for building, parsing, querying and mutating documents.
+ * Use the implementation-specific factories ({@code MdDoc.create()}, {@code AdocDoc.create()})
+ * rather than these interface-level defaults, which delegate to Markdown for backward compat.
+ */
 public interface Doc {
 
     // ── factories ─────────────────────────────────────────────────────────────
 
-    static Doc create()               { return MdDoc.create(); }
-    static Doc parse(String markdown) { return MdDoc.parse(markdown); }
+    /** @deprecated Use {@code MdDoc.create()} or {@code AdocDoc.create()} explicitly. */
+    @Deprecated
+    static Doc create()               { throw new UnsupportedOperationException("Use MdDoc.create() or AdocDoc.create()"); }
+    static Doc parse(String markdown) { throw new UnsupportedOperationException("Use MdDoc.parse(markdown)"); }
 
     // ── build ─────────────────────────────────────────────────────────────────
 

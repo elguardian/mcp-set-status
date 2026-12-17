@@ -5,19 +5,18 @@
 
   <parent>
     <groupId>io.github.elguardian</groupId>
-    <artifactId>mcp-set-status-libs</artifactId>
+    <artifactId>mcp-set-status-doc</artifactId>
     <version>1.0.0-SNAPSHOT</version>
   </parent>
 
-  <artifactId>mcp-set-status-asciidoc</artifactId>
-  <name>mcp-set-status-asciidoc</name>
-  <description>Fluent AsciiDoc document builder — no external dependencies, pure Java string generation</description>
+  <artifactId>mcp-set-status-doc-asciidoc</artifactId>
+  <name>mcp-set-status-doc-asciidoc</name>
+  <description>AsciiDoc document builder — pure Java, no external dependencies</description>
 
-  <!-- Implements the markdown module's Doc/Item/List/Block/Inline interfaces. -->
   <dependencies>
     <dependency>
       <groupId>${project.groupId}</groupId>
-      <artifactId>mcp-set-status-markdown</artifactId>
+      <artifactId>mcp-set-status-doc-common</artifactId>
     </dependency>
   </dependencies>
 </project>
