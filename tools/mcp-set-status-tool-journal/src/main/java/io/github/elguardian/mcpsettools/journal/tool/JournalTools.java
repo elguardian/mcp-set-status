@@ -73,6 +73,7 @@ final class JournalTools {
                     Map<LocalDate, List<String>> byDate = new java.util.TreeMap<>();
                     for (ItemEvents item : items) {
                         for (Event event : item.events()) {
+                            if (!event.byMe()) continue;  // events log = my actions only
                             LocalDate date = event.at() != null
                                     ? event.at().atZone(ZoneId.systemDefault()).toLocalDate()
                                     : today;

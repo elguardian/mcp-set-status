@@ -139,8 +139,12 @@ final class StatusDigest {
         LocalDate toDate = LocalDate.ofInstant(to, ZoneId.systemDefault());
         Doc doc = AdocDoc.create().h1("Weekly journal — " + fromDate + " to " + toDate);
 
-        List<ItemEvents> done = items.stream().filter(isDone).toList();
-        List<ItemEvents> open = items.stream().filter(isDone.negate()).toList();
+        // Week = things I did: only items where I had at least one action
+        List<ItemEvents> myItems = items.stream()
+                .filter(item -> item.events().stream().anyMatch(Event::byMe))
+                .toList();
+        List<ItemEvents> done = myItems.stream().filter(isDone).toList();
+        List<ItemEvents> open = myItems.stream().filter(isDone.negate()).toList();
 
         doc.h2("Done (" + done.size() + ")");
         if (done.isEmpty()) {
@@ -159,31 +163,36 @@ final class StatusDigest {
 
         doc.h2("In progress (" + open.size() + ")");
         if (open.isEmpty()) {
-            doc.para(p -> p.italic("Nothing in progress."));
+            doc.para(p -> p.italic("Nothing in progress this week."));
         } else {
             doc.taskList(list -> open.forEach(item -> {
                 String stateLabel = safe(item.stateAt(to));
-                list.unchecked(ui -> ui.link(item.url(), item.id())
-                        .text(" " + safe(item.title()) + " — " + stateLabel));
+                Item mi = AdocItem.unchecked(null)
+                        .link(item.url(), item.id())
+                        .text(" " + safe(item.title()) + " — " + stateLabel);
+                List<Event> mine = item.events().stream().filter(Event::byMe).limit(2).toList();
+                if (!mine.isEmpty()) mi.quote(q -> addEventLines(q, mine));
+                list.item(mi);
             }));
         }
 
-        doc.h2("Activity by day");
-        Map<LocalDate, long[]> byDay = new LinkedHashMap<>();
-        for (ItemEvents item : items) {
+        doc.h2("My activity by day");
+        Map<LocalDate, Long> byDay = new LinkedHashMap<>();
+        for (ItemEvents item : myItems) {
             for (Event e : item.events()) {
-                if (e.at() == null) continue;
+                if (!e.byMe() || e.at() == null) continue;
                 LocalDate d = LocalDate.ofInstant(e.at(), ZoneId.systemDefault());
-                byDay.computeIfAbsent(d, k -> new long[2])[e.byMe() ? 0 : 1]++;
+                byDay.merge(d, 1L, Long::sum);
             }
         }
-        StringBuilder table = new StringBuilder("|===\n| Day | My events | Others' events\n\n");
-        byDay.entrySet().stream().sorted(Map.Entry.<LocalDate, long[]>comparingByKey().reversed())
-                .forEach(e -> table.append("| ").append(e.getKey())
-                        .append(" | ").append(e.getValue()[0])
-                        .append(" | ").append(e.getValue()[1]).append("\n"));
-        table.append("|===\n");
-        doc.raw(table.toString());
+        if (!byDay.isEmpty()) {
+            StringBuilder table = new StringBuilder("|===\n| Day | Actions\n\n");
+            byDay.entrySet().stream().sorted(Map.Entry.<LocalDate, Long>comparingByKey().reversed())
+                    .forEach(e -> table.append("| ").append(e.getKey())
+                            .append(" | ").append(e.getValue()).append("\n"));
+            table.append("|===\n");
+            doc.raw(table.toString());
+        }
 
         doc.rule();
         doc.para(p -> p.raw("_Window: " + fromDate + " → " + toDate + "_ +\n_Sources: " + formatSources(sources) + "_"));
@@ -321,8 +330,9 @@ final class StatusDigest {
         Item mi = Item.unchecked(null)
                 .link(item.url(), item.id())
                 .text(" " + safe(item.title()) + " — " + safe(item.state()));
-        List<Event> events = item.events().stream().limit(maxEvents).toList();
-        if (!events.isEmpty()) mi.quote(q -> addEventLines(q, events));
+        // Only show my own actions — others' activity is noise in a personal journal
+        List<Event> mine = item.events().stream().filter(Event::byMe).limit(maxEvents).toList();
+        if (!mine.isEmpty()) mi.quote(q -> addEventLines(q, mine));
         return mi;
     }
 
@@ -333,7 +343,7 @@ final class StatusDigest {
             sb.append(e.kind()).append(" by ").append(e.actor() != null ? e.actor() : "?");
             if (e.at() != null) sb.append(" · ").append(age(e.at())).append(" ago");
             if (e.summary() != null && !e.summary().isBlank()) sb.append(" — ").append(e.summary());
-            final String suffix = e.url() != null ? " → [link](" + e.url() + ")" : "";
+            final String suffix = e.url() != null ? " → link:" + e.url() + "[link]" : "";
             final String line = sb.toString();
             q.line(b -> b.raw(line + suffix));
         }
