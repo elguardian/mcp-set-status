@@ -1,5 +1,8 @@
 package io.github.elguardian.mcpsetstatus.connectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -8,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 public final class JiraConnector implements Connector {
+
+    private static final Logger log = LoggerFactory.getLogger(JiraConnector.class);
 
     private final String url;
     private final String token;
@@ -90,6 +95,7 @@ public final class JiraConnector implements Connector {
             items.add(new ItemEvents("jira", name, key,
                     ConnectorJson.str(f, "summary"),
                     url + "/browse/" + key, state, events));
+            logItem(items.get(items.size() - 1));
         }
         return items;
     }
@@ -169,6 +175,7 @@ public final class JiraConnector implements Connector {
             items.add(new ItemEvents("jira", name, key,
                     ConnectorJson.str(f, "summary"),
                     url + "/browse/" + key, state, events));
+            logItem(items.get(items.size() - 1));
         }
         return items;
     }
@@ -231,5 +238,22 @@ public final class JiraConnector implements Connector {
         for (int j = 0; j + 1 < kv.length; j += 2)
             if (kv[j + 1] != null) m.put(kv[j], kv[j + 1]);
         return m;
+    }
+
+    // ── debug logging ─────────────────────────────────────────────────────────
+
+    private static void logEvent(String itemId, Event e) {
+        if (!log.isDebugEnabled()) return;
+        log.debug("event  item={} kind={} byMe={} at={} actor={} summary={}",
+                itemId, e.kind(), e.byMe(),
+                e.at() != null ? e.at().toString().substring(0, 19) : "?",
+                e.actor(), e.summary());
+    }
+
+    private static void logItem(ItemEvents item) {
+        if (!log.isDebugEnabled()) return;
+        log.debug("item   id={} state={} lifecycle={} events={}",
+                item.id(), item.state().displayName(),
+                item.state().lifecycle(), item.events().size());
     }
 }

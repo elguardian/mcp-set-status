@@ -1,5 +1,8 @@
 package io.github.elguardian.mcpsetstatus.connectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
@@ -12,6 +15,8 @@ import java.util.Map;
 
 /** GitHub connector: fetches PRs and reviews via GitHub GraphQL. */
 public final class GitHubConnector implements ContributingConnector {
+
+    private static final Logger log = LoggerFactory.getLogger(GitHubConnector.class);
 
     private final String apiUrl;
     private final String token;
@@ -166,6 +171,7 @@ public final class GitHubConnector implements ContributingConnector {
             }
         }
         List<ItemEvents> result = byUrl.values().stream().map(ItemEvents.Builder::build).toList();
+        if (log.isDebugEnabled()) result.forEach(GitHubConnector::logItem);
         return result.size() > max ? result.subList(0, max) : result;
     }
 
@@ -188,6 +194,7 @@ public final class GitHubConnector implements ContributingConnector {
             }
         }
         List<ItemEvents> result = byUrl.values().stream().map(ItemEvents.Builder::build).toList();
+        if (log.isDebugEnabled()) result.forEach(GitHubConnector::logItem);
         return result.size() > max ? result.subList(0, max) : result;
     }
 
@@ -349,5 +356,22 @@ public final class GitHubConnector implements ContributingConnector {
             case "closed" -> ItemState.closed();
             default       -> ItemState.of(ItemLifecycle.OPEN, "open");
         };
+    }
+
+    // ── debug logging ─────────────────────────────────────────────────────────
+
+    private static void logEvent(String itemId, Event e) {
+        if (!log.isDebugEnabled()) return;
+        log.debug("event  item={} kind={} byMe={} at={} actor={} summary={}",
+                itemId, e.kind(), e.byMe(),
+                e.at() != null ? e.at().toString().substring(0, 19) : "?",
+                e.actor(), e.summary());
+    }
+
+    private static void logItem(ItemEvents item) {
+        if (!log.isDebugEnabled()) return;
+        log.debug("item   id={} state={} lifecycle={} events={}",
+                item.id(), item.state().displayName(),
+                item.state().lifecycle(), item.events().size());
     }
 }

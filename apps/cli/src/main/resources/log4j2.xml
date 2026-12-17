@@ -1,18 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Configuration status="WARN">
   <Appenders>
-    <!--
-      CLI: progress goes to stderr; result output to stdout (clean for piping).
-      Logging to stderr keeps stdout uncontaminated.
-    -->
     <Console name="Stderr" target="SYSTEM_ERR">
       <PatternLayout pattern="%d{HH:mm:ss.SSS} %-5level [%logger{36}] %msg%n%throwable"/>
     </Console>
+
+    <!--
+      Connector event debug log — written to a fixed path so it's easy to inspect.
+      Activated when the connector loggers are set to DEBUG.
+    -->
+    <File name="EventDebug" fileName="/tmp/mss-events-debug.log" append="false">
+      <PatternLayout pattern="%d{HH:mm:ss.SSS} %-5level [%c{1}] %msg%n"/>
+    </File>
   </Appenders>
+
   <Loggers>
+    <!-- Connector internals at DEBUG → event debug file -->
+    <Logger name="io.github.elguardian.mcpsetstatus.connectors" level="debug" additivity="false">
+      <AppenderRef ref="EventDebug"/>
+    </Logger>
+
     <Logger name="io.modelcontextprotocol" level="warn"/>
     <Logger name="reactor" level="warn"/>
     <Logger name="io.github.elguardian" level="info"/>
+
     <Root level="warn">
       <AppenderRef ref="Stderr"/>
     </Root>

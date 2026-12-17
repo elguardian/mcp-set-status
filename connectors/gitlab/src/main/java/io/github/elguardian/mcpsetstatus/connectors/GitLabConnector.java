@@ -1,5 +1,8 @@
 package io.github.elguardian.mcpsetstatus.connectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
@@ -11,6 +14,8 @@ import java.util.concurrent.CompletableFuture;
 
 /** GitLab connector: fetches merge requests via GitLab REST v4. */
 public final class GitLabConnector implements Connector {
+
+    private static final Logger log = LoggerFactory.getLogger(GitLabConnector.class);
 
     private final String url;
     private final String token;
@@ -97,7 +102,9 @@ public final class GitLabConnector implements Connector {
             }));
         }
         CompletableFuture.allOf(futures.toArray(new CompletableFuture<?>[0])).join();
-        return builders.stream().map(ItemEvents.Builder::build).toList();
+        List<ItemEvents> res = builders.stream().map(ItemEvents.Builder::build).toList();
+        if (log.isDebugEnabled()) res.forEach(GitLabConnector::logItem);
+        return res;
     }
 
     private void addGitlab(Object mr, Map<String, ItemEvents.Builder> byKey,
@@ -193,5 +200,22 @@ public final class GitLabConnector implements Connector {
             case "closed" -> ItemState.closed();
             default       -> ItemState.of(ItemLifecycle.OPEN, "open");
         };
+    }
+
+    // ── debug logging ─────────────────────────────────────────────────────────
+
+    private static void logEvent(String itemId, Event e) {
+        if (!log.isDebugEnabled()) return;
+        log.debug("event  item={} kind={} byMe={} at={} actor={} summary={}",
+                itemId, e.kind(), e.byMe(),
+                e.at() != null ? e.at().toString().substring(0, 19) : "?",
+                e.actor(), e.summary());
+    }
+
+    private static void logItem(ItemEvents item) {
+        if (!log.isDebugEnabled()) return;
+        log.debug("item   id={} state={} lifecycle={} events={}",
+                item.id(), item.state().displayName(),
+                item.state().lifecycle(), item.events().size());
     }
 }
