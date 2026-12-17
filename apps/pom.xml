@@ -15,7 +15,7 @@
   <description>Assembled applications: MCP server (stdio fat JAR)</description>
 
   <modules>
-    <module>mcp-set-status-mcp</module>
-    <module>mcp-set-status-cli</module>
+    <module>mcp</module>
+    <module>cli</module>
   </modules>
 </project>

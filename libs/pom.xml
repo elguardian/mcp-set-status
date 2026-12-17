@@ -15,10 +15,10 @@
   <description>Shared libraries: HTTP, JSON, table, connectors, markdown, tool SPI, testkit</description>
 
   <modules>
-    <module>mcp-set-status-commons</module>
-    <module>mcp-set-status-tool-api</module>
-    <module>mcp-set-status-connectors</module>
-    <module>mcp-set-status-doc</module>
-    <module>mcp-set-status-testkit</module>
+    <module>commons</module>
+    <module>tool-api</module>
+    <module>connectors</module>
+    
+    <module>testkit</module>
   </modules>
 </project>

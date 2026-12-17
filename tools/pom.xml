@@ -15,7 +15,7 @@
   <description>MCP tool modules: status (daily/weekly/monthly) and journal (rollout, event log, work context)</description>
 
   <modules>
-    <module>mcp-set-status-tool-status</module>
-    <module>mcp-set-status-tool-journal</module>
+    <module>status</module>
+    <module>journal</module>
   </modules>
 </project>

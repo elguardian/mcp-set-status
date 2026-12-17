@@ -5,7 +5,7 @@
 
   <parent>
     <groupId>io.github.elguardian</groupId>
-    <artifactId>mcp-set-status-libs</artifactId>
+    <artifactId>mcp-set-status-parent</artifactId>
     <version>1.0.0-SNAPSHOT</version>
   </parent>
 
@@ -15,8 +15,8 @@
   <description>Document builder modules: common interfaces, AsciiDoc and Markdown implementations</description>
 
   <modules>
-    <module>doc-common</module>
-    <module>doc-asciidoc</module>
-    <module>doc-markdown</module>
+    <module>common</module>
+    <module>asciidoc</module>
+    <module>markdown</module>
   </modules>
 </project>

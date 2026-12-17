@@ -20,6 +20,7 @@
 
   <modules>
     <module>libs</module>
+    <module>doc</module>
     <module>tools</module>
     <module>apps</module>
   </modules>
