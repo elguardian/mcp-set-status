@@ -8,6 +8,7 @@ import io.github.elguardian.mcpsetstatus.doc.DocBuilder;
 import io.github.elguardian.mcpsetstatus.doc.DocFormats;
 import io.github.elguardian.mcpsetstatus.doc.Document;
 import io.github.elguardian.mcpsetstatus.doc.Item;
+import io.github.elguardian.mcpsetstatus.doc.markdown.MdItem;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -53,14 +54,14 @@ final class StatusDigest {
         if (carryForward.isEmpty()) {
             doc.para(p -> p.italic("Nothing carried forward."));
         } else {
-            doc.taskList(list -> carryForward.forEach(line -> list.item(Item.parse(line))));
+            doc.taskList(list -> carryForward.forEach(line -> list.unchecked(line)));
         }
 
         doc.h2("My tasks");
         if (myTasks.isEmpty()) {
             doc.para(p -> p.raw("*No manual tasks. Use `add_task` to add one.*"));
         } else {
-            doc.taskList(list -> myTasks.forEach(line -> list.item(Item.parse(line))));
+            doc.taskList(list -> myTasks.forEach(line -> list.unchecked(line)));
         }
 
         doc.h2("New · " + formatInstant(from) + " → " + formatInstant(to));
@@ -82,7 +83,7 @@ final class StatusDigest {
         } else {
             actionBySource.forEach((header, items) -> {
                 doc.h3(header);
-                doc.taskList(list -> items.forEach(item -> list.item(eventItem(item, 5))));
+                doc.taskList(list -> items.forEach(item -> addEventItem(list, item, 5)));
             });
         }
 
@@ -90,7 +91,7 @@ final class StatusDigest {
         if (fyi.isEmpty()) {
             doc.para(p -> p.italic("Nothing."));
         } else {
-            doc.list(list -> fyi.forEach(item -> list.item(eventItem(item, 3))));
+            doc.list(list -> fyi.forEach(item -> addEventItem(list, item, 3)));
         }
 
         doc.rule();
@@ -120,7 +121,7 @@ final class StatusDigest {
         } else {
             bySource.forEach((header, sourceItems) -> {
                 doc.h3(header);
-                doc.taskList(list -> sourceItems.forEach(item -> list.item(eventItem(item, 3))));
+                doc.taskList(list -> sourceItems.forEach(item -> addEventItem(list, item, 3)));
             });
         }
 
@@ -276,11 +277,11 @@ final class StatusDigest {
                         .filter(e -> Event.STATE_CHANGE.equals(e.kind())).toList();
                 List<Event> all = new ArrayList<>(myComments);
                 all.addAll(stateChanges);
-                Item mi = Item.plain(null)
-                        .link(item.url(), item.id())
-                        .text(" " + safe(item.title()) + " — " + safe(item.state()));
-                if (!all.isEmpty()) mi.quote(q -> addEventLines(q, all));
-                list.item(mi);
+                final List<Event> allEvents = all;
+                list.item(mi -> {
+                    mi.link(item.url(), item.id()).text(" " + safe(item.title()) + " — " + safe(item.state()));
+                    if (!allEvents.isEmpty()) mi.quote(q -> addEventLines(q, allEvents));
+                });
             }));
             totalJiraIssues = jiraItems.size();
             totalJiraComments += jiraItems.stream()
@@ -319,20 +320,19 @@ final class StatusDigest {
         io.github.elguardian.mcpsetstatus.doc.Document doc = DocFormats.markdownParser().parse(content);
         doc.section("My tasks")
                 .orElseGet(() -> doc.insertSectionBefore(2, "My tasks", "New", "FYI"))
-                .append(Item.unchecked(task));
+                .append(MdItem.unchecked(task));
         return DocFormats.markdownWriter().render(doc);
     }
 
     // ── item helpers ──────────────────────────────────────────────────────────
 
-    private static Item eventItem(ItemEvents item, int maxEvents) {
-        Item mi = Item.unchecked(null)
-                .link(item.url(), item.id())
-                .text(" " + safe(item.title()) + " — " + safe(item.state()));
-        // Only show my own actions — others' activity is noise in a personal journal
+    private static void addEventItem(io.github.elguardian.mcpsetstatus.doc.List list,
+            ItemEvents item, int maxEvents) {
         List<Event> mine = item.events().stream().filter(Event::byMe).limit(maxEvents).toList();
-        if (!mine.isEmpty()) mi.quote(q -> addEventLines(q, mine));
-        return mi;
+        list.item(mi -> {
+            mi.link(item.url(), item.id()).text(" " + safe(item.title()) + " — " + safe(item.state()));
+            if (!mine.isEmpty()) mi.quote(q -> addEventLines(q, mine));
+        });
     }
 
     private static void addEventLines(Block q, List<Event> events) {

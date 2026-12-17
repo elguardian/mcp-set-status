@@ -18,7 +18,7 @@ final class TodoParser {
                 .taskItems(s -> !s.heading().toLowerCase().contains("fyi")
                         && !s.heading().toLowerCase().contains("no action"))
                 .filter(item -> !item.checked())
-                .map(Item::render)
+                .map(Item::text)
                 .toList();
     }
 
@@ -28,7 +28,7 @@ final class TodoParser {
                 .section("My tasks")
                 .stream()
                 .flatMap(Section::items)
-                .map(Item::render)
+                .map(Item::text)
                 .toList();
     }
 }
