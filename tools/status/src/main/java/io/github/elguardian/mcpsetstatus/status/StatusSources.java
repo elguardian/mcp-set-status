@@ -1,7 +1,9 @@
 package io.github.elguardian.mcpsetstatus.status;
 
 import io.github.elguardian.mcpsetstatus.connectors.Connector;
+import io.github.elguardian.mcpsetstatus.connectors.ContributingConnector;
 import io.github.elguardian.mcpsetstatus.connectors.Contributions;
+import io.github.elguardian.mcpsetstatus.connectors.FetchQuery;
 import io.github.elguardian.mcpsetstatus.connectors.GitHubConnector;
 import io.github.elguardian.mcpsetstatus.connectors.GitLabConnector;
 import io.github.elguardian.mcpsetstatus.connectors.ItemEvents;
@@ -11,10 +13,6 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 
-/**
- * Factory: creates {@link Connector} instances from {@link StatusConfig.Instance}.
- * The actual fetch logic lives in each connector implementation.
- */
 public final class StatusSources {
 
     private StatusSources() {}
@@ -29,20 +27,20 @@ public final class StatusSources {
         };
     }
 
-    // ── delegation stubs for existing callers ─────────────────────────────────
-
     public static List<ItemEvents> fetch(StatusConfig.Instance i, Instant from, Instant to, int max)
             throws IOException, InterruptedException {
-        return createConnector(i).fetchEvents(from, to, max);
+        return createConnector(i).fetch(FetchQuery.events(from, to, max));
     }
 
     public static List<ItemEvents> fetchCurrentState(StatusConfig.Instance i, Instant now, int max)
             throws IOException, InterruptedException {
-        return createConnector(i).fetchCurrentState(now, max);
+        return createConnector(i).fetch(FetchQuery.currentState(now, max));
     }
 
     public static Contributions fetchContributions(StatusConfig.Instance i, Instant from, Instant to)
             throws IOException, InterruptedException {
-        return createConnector(i).fetchContributions(from, to);
+        Connector c = createConnector(i);
+        if (c instanceof ContributingConnector cc) return cc.fetchContributions(from, to);
+        return null;
     }
 }

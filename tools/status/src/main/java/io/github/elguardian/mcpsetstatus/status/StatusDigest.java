@@ -1,6 +1,10 @@
 package io.github.elguardian.mcpsetstatus.status;
+
 import io.github.elguardian.mcpsetstatus.connectors.Event;
+import io.github.elguardian.mcpsetstatus.connectors.EventKind;
 import io.github.elguardian.mcpsetstatus.connectors.ItemEvents;
+import io.github.elguardian.mcpsetstatus.connectors.ItemState;
+import io.github.elguardian.mcpsetstatus.connectors.ItemStateResolver;
 import io.github.elguardian.mcpsetstatus.connectors.Contributions;
 import io.github.elguardian.mcpsetstatus.connectors.RepoCommits;
 import io.github.elguardian.mcpsetstatus.connectors.ConnectorJson;
@@ -39,11 +43,11 @@ final class StatusDigest {
 
     static Classification classifyItem(ItemEvents item) {
         for (Event e : item.events()) {
-            if (Event.REVIEW_REQUEST.equals(e.kind()) && !e.byMe()) return Classification.ACTION;
-            if ((Event.COMMENT.equals(e.kind()) || Event.INLINE_COMMENT.equals(e.kind())) && !e.byMe()) return Classification.ACTION;
-            if (Event.CI_UPDATE.equals(e.kind()) && "failure".equals(e.extra().get("ci_state"))) return Classification.ACTION;
-            if (Event.STATE_CHANGE.equals(e.kind()) && !e.byMe()) return Classification.ACTION;
-            if (Event.REVIEW.equals(e.kind()) && "changes_requested".equals(e.extra().get("review_state"))) return Classification.ACTION;
+            if (e.kind() == EventKind.REVIEW_REQUEST && !e.byMe()) return Classification.ACTION;
+            if ((e.kind() == EventKind.COMMENT || e.kind() == EventKind.INLINE_COMMENT) && !e.byMe()) return Classification.ACTION;
+            if (e.kind() == EventKind.CI_UPDATE && "failure".equals(e.extra().get("ci_state"))) return Classification.ACTION;
+            if (e.kind() == EventKind.STATE_CHANGE && !e.byMe()) return Classification.ACTION;
+            if (e.kind() == EventKind.REVIEW && "changes_requested".equals(e.extra().get("review_state"))) return Classification.ACTION;
         }
         return Classification.FYI;
     }
@@ -160,7 +164,7 @@ final class StatusDigest {
             doc.para(p -> p.italic("Nothing completed this week."));
         } else {
             doc.taskList(list -> done.forEach(item -> {
-                String stateLabel = safe(item.stateAt(to));
+                String stateLabel = ItemStateResolver.stateAt(item, to).displayName();
                 List<Event> mine = item.events().stream().filter(Event::byMe).limit(3).toList();
                 list.checked(mi -> {
                     mi.link(item.url(), item.id()).text(" " + safe(item.title()) + " — " + stateLabel);
@@ -174,7 +178,7 @@ final class StatusDigest {
             doc.para(p -> p.italic("Nothing in progress this week."));
         } else {
             doc.taskList(list -> open.forEach(item -> {
-                String stateLabel = safe(item.stateAt(to));
+                String stateLabel = ItemStateResolver.stateAt(item, to).displayName();
                 List<Event> mine = item.events().stream().filter(Event::byMe).limit(2).toList();
                 list.unchecked(mi -> {
                     mi.link(item.url(), item.id()).text(" " + safe(item.title()) + " — " + stateLabel);
@@ -277,21 +281,21 @@ final class StatusDigest {
             doc.h2("Jira issues I worked on (" + jiraItems.size() + ")");
             doc.list(list -> jiraItems.forEach(item -> {
                 List<Event> myComments = item.events().stream()
-                        .filter(e -> e.byMe() && Event.COMMENT.equals(e.kind())).toList();
+                        .filter(e -> e.byMe() && e.kind() == EventKind.COMMENT).toList();
                 List<Event> stateChanges = item.events().stream()
-                        .filter(e -> Event.STATE_CHANGE.equals(e.kind())).toList();
+                        .filter(e -> e.kind() == EventKind.STATE_CHANGE).toList();
                 List<Event> all = new ArrayList<>(myComments);
                 all.addAll(stateChanges);
                 final List<Event> allEvents = all;
                 list.item(mi -> {
-                    mi.link(item.url(), item.id()).text(" " + safe(item.title()) + " — " + safe(item.state()));
+                    mi.link(item.url(), item.id()).text(" " + safe(item.title()) + " — " + safe(item.state().displayName()));
                     if (!allEvents.isEmpty()) mi.quote(q -> addEventLines(q, allEvents));
                 });
             }));
             totalJiraIssues = jiraItems.size();
             totalJiraComments += jiraItems.stream()
                     .mapToInt(i -> (int) i.events().stream()
-                            .filter(e -> e.byMe() && Event.COMMENT.equals(e.kind())).count())
+                            .filter(e -> e.byMe() && e.kind() == EventKind.COMMENT).count())
                     .sum();
         }
 
@@ -299,7 +303,7 @@ final class StatusDigest {
             doc.h2("GitLab merge requests I worked on (" + gitlabItems.size() + ")");
             doc.list(list -> gitlabItems.forEach(item ->
                     list.item(i -> i.link(item.url(), item.id())
-                            .text(" " + safe(item.title()) + " — " + safe(item.state())))));
+                            .text(" " + safe(item.title()) + " — " + safe(item.state().displayName())))));
         }
 
         final int fPrs = totalPrs, fReviews = totalReviews, fCommits = totalCommits,
@@ -336,7 +340,7 @@ final class StatusDigest {
             ItemEvents item, int maxEvents) {
         List<Event> mine = item.events().stream().filter(Event::byMe).limit(maxEvents).toList();
         list.item(mi -> {
-            mi.link(item.url(), item.id()).text(" " + safe(item.title()) + " — " + safe(item.state()));
+            mi.link(item.url(), item.id()).text(" " + safe(item.title()) + " — " + safe(item.state().displayName()));
             if (!mine.isEmpty()) mi.quote(q -> addEventLines(q, mine));
         });
     }

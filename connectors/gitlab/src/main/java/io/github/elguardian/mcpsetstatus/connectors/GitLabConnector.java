@@ -28,7 +28,12 @@ public final class GitLabConnector implements Connector {
     @Override public String name() { return name; }
 
     @Override
-    public List<ItemEvents> fetchEvents(Instant from, Instant to, int max)
+    public List<ItemEvents> fetch(FetchQuery query) throws IOException, InterruptedException {
+        return query.isCurrentState() ? gitlabCurrentState(query.from(), query.to(), query.max())
+                : gitlabEvents(query.from(), query.to(), query.max());
+    }
+
+    private List<ItemEvents> gitlabEvents(Instant from, Instant to, int max)
             throws IOException, InterruptedException {
         GitLabApi api    = new GitLabApi(url, token, name);
         Object me        = api.get("/user");
@@ -55,10 +60,8 @@ public final class GitLabConnector implements Connector {
         return fetchDetails(api, byKey, raw, myName, from, to, max);
     }
 
-    @Override
-    public List<ItemEvents> fetchCurrentState(Instant now, int max)
+    private List<ItemEvents> gitlabCurrentState(Instant from, Instant to, int max)
             throws IOException, InterruptedException {
-        Instant from = now.minus(Duration.ofDays(7));
         GitLabApi api = new GitLabApi(url, token, name);
         Object me     = api.get("/user");
         String myName = ConnectorJson.str(me, "username");
@@ -74,7 +77,7 @@ public final class GitLabConnector implements Connector {
             Object mrs = api.get("/merge_requests?state=opened&per_page=" + max + "&" + l[0]);
             for (Object mr : ConnectorJson.list(mrs)) addGitlab(mr, byKey, raw, "open");
         }
-        return fetchDetails(api, byKey, raw, myName, from, now, max);
+        return fetchDetails(api, byKey, raw, myName, from, to, max);
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────
@@ -104,9 +107,9 @@ public final class GitLabConnector implements Connector {
         if (ignored(ref.replaceFirst("!.*$", ""))) return;
         final String id = ref;
         byKey.computeIfAbsent("gitlab:" + name + ":" + id, k -> {
-            boolean mrDone = "merged".equals(state) || "closed".equals(state);
+            
             ItemEvents.Builder b = new ItemEvents.Builder("gitlab", name, id,
-                    ConnectorJson.str(mr, "title"), ConnectorJson.str(mr, "web_url"), state, mrDone,
+                    ConnectorJson.str(mr, "title"), ConnectorJson.str(mr, "web_url"), resolveGitLabState(state),
                     new ArrayList<>());
             raw.put(b.key(), mr);
             return b;
@@ -126,20 +129,20 @@ public final class GitLabConnector implements Connector {
                 default -> "pending";
             };
             String pipelineUrl = ConnectorJson.str(full, "head_pipeline", "web_url");
-            b.addEvent(Event.withExtra(Event.CI_UPDATE, "CI", false, from, "CI: " + ciState,
+            b.addEvent(Event.withExtra(EventKind.CI_UPDATE, "CI", false, from, "CI: " + ciState,
                     pipelineUrl, map2("ci_state", ciState, "ci_url", pipelineUrl)));
         }
         Object approvals = api.get(base + "/approvals");
         for (Object a : ConnectorJson.list(approvals, "approved_by")) {
             String who  = ConnectorJson.str(a, "user", "username");
             boolean byMe = me != null && me.equals(who);
-            b.addEvent(Event.withExtra(Event.REVIEW, who, byMe, from, "approved",
+            b.addEvent(Event.withExtra(EventKind.REVIEW, who, byMe, from, "approved",
                     null, map2("review_state", "approved")));
         }
         Instant mergedAt = ConnectorJson.time(ConnectorJson.at(full, "merged_at"));
         if (mergedAt != null && inWindow(mergedAt, from, to)) {
             String mergedBy = ConnectorJson.str(full, "merge_user", "username");
-            b.addEvent(Event.withExtra(Event.MERGE, mergedBy,
+            b.addEvent(Event.withExtra(EventKind.MERGE, mergedBy,
                     me != null && me.equals(mergedBy), mergedAt, "merged", b.url(),
                     map2("merged_by", mergedBy)));
         }
@@ -152,7 +155,7 @@ public final class GitLabConnector implements Connector {
                 String who   = ConnectorJson.str(n, "author", "username");
                 boolean byMe = me != null && me.equals(who);
                 boolean resolvable = ConnectorJson.bool(n, "resolvable");
-                String kind = resolvable ? Event.INLINE_COMMENT : Event.COMMENT;
+                EventKind kind = resolvable ? EventKind.INLINE_COMMENT : EventKind.COMMENT;
                 Map<String, String> extra = new LinkedHashMap<>();
                 String path = ConnectorJson.str(n, "position", "new_path");
                 String line = ConnectorJson.str(n, "position", "new_line");
@@ -182,5 +185,13 @@ public final class GitLabConnector implements Connector {
         for (int j = 0; j + 1 < kv.length; j += 2)
             if (kv[j + 1] != null) m.put(kv[j], kv[j + 1]);
         return m;
+    }
+
+    private static ItemState resolveGitLabState(String state) {
+        return switch (state != null ? state : "") {
+            case "merged" -> ItemState.merged();
+            case "closed" -> ItemState.closed();
+            default       -> ItemState.of(ItemLifecycle.OPEN, "open");
+        };
     }
 }

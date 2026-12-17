@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /** GitHub connector: fetches PRs and reviews via GitHub GraphQL. */
-public final class GitHubConnector implements Connector {
+public final class GitHubConnector implements ContributingConnector {
 
     private final String apiUrl;
     private final String token;
@@ -122,7 +122,12 @@ public final class GitHubConnector implements Connector {
     // ── Connector implementation ──────────────────────────────────────────────
 
     @Override
-    public List<ItemEvents> fetchEvents(Instant from, Instant to, int max)
+    public List<ItemEvents> fetch(FetchQuery query) throws IOException, InterruptedException {
+        return query.isCurrentState() ? githubCurrentState(query.from(), query.to(), query.max())
+                : githubEvents(query.from(), query.to(), query.max());
+    }
+
+    private List<ItemEvents> githubEvents(Instant from, Instant to, int max)
             throws IOException, InterruptedException {
         String sinceDate = LocalDate.ofInstant(from, ZoneOffset.UTC).toString();
         String base = "is:open is:pr archived:false ";
@@ -152,22 +157,20 @@ public final class GitHubConnector implements Connector {
                 List<Event> events = new ArrayList<>();
                 if (mergedAt != null && inWindow(mergedAt, from, to)) {
                     String mergedBy = ConnectorJson.str(pr, "author", "login");
-                    events.add(Event.withExtra(Event.MERGE, mergedBy,
+                    events.add(Event.withExtra(EventKind.MERGE, mergedBy,
                             me != null && me.equals(mergedBy),
                             mergedAt, "merged", url, map2("merged_by", mergedBy)));
                 }
                 byUrl.put(url, new ItemEvents.Builder("github", name, id,
-                        ConnectorJson.str(pr, "title"), url, "merged", true, events));
+                        ConnectorJson.str(pr, "title"), url, ItemState.merged(), events));
             }
         }
         List<ItemEvents> result = byUrl.values().stream().map(ItemEvents.Builder::build).toList();
         return result.size() > max ? result.subList(0, max) : result;
     }
 
-    @Override
-    public List<ItemEvents> fetchCurrentState(Instant now, int max)
+    private List<ItemEvents> githubCurrentState(Instant from, Instant to, int max)
             throws IOException, InterruptedException {
-        Instant from = now.minus(Duration.ofDays(7));
         String base = "is:open is:pr archived:false ";
         Map<String, Object> vars = new LinkedHashMap<>();
         vars.put("q1", base + "author:@me");
@@ -181,7 +184,7 @@ public final class GitHubConnector implements Connector {
             for (Object pr : ConnectorJson.list(data, alias, "nodes")) {
                 String url = ConnectorJson.str(pr, "url");
                 if (url == null || ignored(ConnectorJson.str(pr, "repository", "nameWithOwner"))) continue;
-                byUrl.computeIfAbsent(url, u -> buildItem(pr, me, from, now, true));
+                byUrl.computeIfAbsent(url, u -> buildItem(pr, me, from, to, true));
             }
         }
         List<ItemEvents> result = byUrl.values().stream().map(ItemEvents.Builder::build).toList();
@@ -226,7 +229,7 @@ public final class GitHubConnector implements Connector {
             boolean byMe = me != null && me.equals(who);
             String rvState = ConnectorJson.str(rv, "state");
             String reviewState = rvState == null ? "commented" : rvState.toLowerCase();
-            events.add(Event.withExtra(Event.REVIEW, who, byMe, at, reviewState,
+            events.add(Event.withExtra(EventKind.REVIEW, who, byMe, at, reviewState,
                     ConnectorJson.str(rv, "url"), map2("review_state", reviewState)));
         }
         // PR-level comments
@@ -234,7 +237,7 @@ public final class GitHubConnector implements Connector {
             Instant at = ConnectorJson.time(ConnectorJson.at(c, "createdAt"));
             if (!inWindow(at, from, to)) continue;
             String who = ConnectorJson.str(c, "author", "login");
-            events.add(Event.withUrl(Event.COMMENT, who, me != null && me.equals(who), at,
+            events.add(Event.withUrl(EventKind.COMMENT, who, me != null && me.equals(who), at,
                     ConnectorJson.excerpt(ConnectorJson.str(c, "body")), ConnectorJson.str(c, "url")));
         }
         // Review thread inline comments
@@ -254,7 +257,7 @@ public final class GitHubConnector implements Connector {
                 Map<String, String> extra = new LinkedHashMap<>();
                 if (path != null) extra.put("file", path);
                 if (line != null) extra.put("line", line);
-                events.add(new Event(Event.INLINE_COMMENT, who, byMe,
+                events.add(new Event(EventKind.INLINE_COMMENT, who, byMe,
                         at != null ? at : from,
                         ConnectorJson.excerpt(ConnectorJson.str(c, "body")),
                         ConnectorJson.str(c, "url"), extra));
@@ -266,7 +269,7 @@ public final class GitHubConnector implements Connector {
             Object c = ConnectorJson.at(commits.get(0), "commit");
             Instant pushedAt = ConnectorJson.time(ConnectorJson.at(c, "committedDate"));
             if (pushedAt != null && inWindow(pushedAt, from, to)) {
-                events.add(Event.withExtra(Event.PUSH, me, true, pushedAt, "pushed commits",
+                events.add(Event.withExtra(EventKind.PUSH, me, true, pushedAt, "pushed commits",
                         null, map2("branch", "HEAD")));
             }
             String rollup = ConnectorJson.str(c, "statusCheckRollup", "state");
@@ -278,7 +281,7 @@ public final class GitHubConnector implements Connector {
                 };
                 Instant ciAt = pushedAt != null ? pushedAt : from;
                 String ciUrl = ciContextUrl(ConnectorJson.list(c, "statusCheckRollup", "contexts", "nodes"), ciState);
-                events.add(Event.withExtra(Event.CI_UPDATE, "CI", false, ciAt, "CI: " + ciState,
+                events.add(Event.withExtra(EventKind.CI_UPDATE, "CI", false, ciAt, "CI: " + ciState,
                         ciUrl, map2("ci_state", ciState, "ci_url", ciUrl)));
             }
         }
@@ -286,14 +289,13 @@ public final class GitHubConnector implements Connector {
         for (Object rr : ConnectorJson.list(pr, "reviewRequests", "nodes")) {
             String requested = ConnectorJson.str(rr, "requestedReviewer", "login");
             if (me != null && me.equals(requested)) {
-                events.add(Event.withExtra(Event.REVIEW_REQUEST, "requester", false, from,
+                events.add(Event.withExtra(EventKind.REVIEW_REQUEST, "requester", false, from,
                         "review requested from you", null, map2("requested_from", me)));
             }
         }
         events.sort((a, b) -> compareInstants(a.at(), b.at()));
-        boolean prDone = "merged".equals(prState) || "closed".equals(prState);
         return new ItemEvents.Builder("github", name, id,
-                ConnectorJson.str(pr, "title"), ConnectorJson.str(pr, "url"), prState, prDone, events);
+                ConnectorJson.str(pr, "title"), ConnectorJson.str(pr, "url"), resolveGitHubState(prState, draft), events);
     }
 
     private static String ciContextUrl(List<?> contexts, String ciState) {
@@ -338,5 +340,14 @@ public final class GitHubConnector implements Connector {
         for (int j = 0; j + 1 < kv.length; j += 2)
             if (kv[j + 1] != null) m.put(kv[j], kv[j + 1]);
         return m;
+    }
+
+    private static ItemState resolveGitHubState(String prState, boolean isDraft) {
+        if (isDraft) return ItemState.of(ItemLifecycle.DRAFT, "draft");
+        return switch (prState != null ? prState.toLowerCase() : "") {
+            case "merged" -> ItemState.merged();
+            case "closed" -> ItemState.closed();
+            default       -> ItemState.of(ItemLifecycle.OPEN, "open");
+        };
     }
 }

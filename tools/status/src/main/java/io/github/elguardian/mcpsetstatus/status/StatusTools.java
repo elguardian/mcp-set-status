@@ -1,6 +1,8 @@
 package io.github.elguardian.mcpsetstatus.status;
 import io.github.elguardian.mcpsetstatus.connectors.Event;
+import io.github.elguardian.mcpsetstatus.connectors.EventKind;
 import io.github.elguardian.mcpsetstatus.connectors.ItemEvents;
+import io.github.elguardian.mcpsetstatus.connectors.ItemStateResolver;
 import io.github.elguardian.mcpsetstatus.connectors.Contributions;
 import io.github.elguardian.mcpsetstatus.connectors.RepoCommits;
 import io.github.elguardian.mcpsetstatus.connectors.ConnectorJson;
@@ -240,7 +242,7 @@ final class StatusTools {
                             && weekMonday.get(wf2.weekOfWeekBasedYear()) == today2.get(wf2.weekOfWeekBasedYear());
                     final boolean historical = args.has("week") && !isCurrentWeek;
                     java.util.function.Predicate<ItemEvents> isDone = historical
-                            ? item -> item.closedInWindow(from, to) : ItemEvents::closed;
+                            ? item -> ItemStateResolver.closedInWindow(item, from, to) : ItemEvents::closed;
                     String digest = StatusDigest.weekMarkdown(items, sources, from, to, isDone);
                     Path savedFile = null;
                     if (args.bool("save", false)) {
@@ -303,7 +305,7 @@ final class StatusTools {
                                 // For monthly: keep only my own events
                                 List<ItemEvents> mine = got.stream()
                                         .map(item -> new ItemEvents(item.source(), item.instance(),
-                                                item.id(), item.title(), item.url(), item.state(), item.done(),
+                                                item.id(), item.title(), item.url(), item.state(),
                                                 item.events().stream().filter(Event::byMe).toList()))
                                         .filter(item -> !item.events().isEmpty())
                                         .toList();

@@ -1,14 +1,12 @@
 package io.github.elguardian.mcpsetstatus.connectors;
 
 import java.io.IOException;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Jira connector: fetches issues and changelog events via Jira REST v2. */
 public final class JiraConnector implements Connector {
 
     private final String url;
@@ -20,49 +18,53 @@ public final class JiraConnector implements Connector {
 
     public JiraConnector(String url, String token, String user, String name,
             String jql, List<String> ignore) {
-        this.url    = url;
-        this.token  = token;
-        this.user   = user;
-        this.name   = name;
-        this.jql    = jql;
-        this.ignore = ignore != null ? ignore : List.of();
+        this.url = url; this.token = token; this.user = user; this.name = name;
+        this.jql = jql; this.ignore = ignore != null ? ignore : List.of();
     }
 
     @Override public String kind() { return "jira"; }
     @Override public String name() { return name; }
 
     @Override
-    public List<ItemEvents> fetchEvents(Instant from, Instant to, int max)
+    public List<ItemEvents> fetch(FetchQuery query) throws IOException, InterruptedException {
+        return query.isCurrentState()
+                ? jiraCurrentState(query.from(), query.to(), query.max())
+                : jiraEvents(query.from(), query.to(), query.max(),
+                        query.filter() != null ? query.filter() : null);
+    }
+
+    private List<ItemEvents> jiraEvents(Instant from, Instant to, int max, String filterOverride)
             throws IOException, InterruptedException {
         JiraApi api = new JiraApi(url, token, user, name);
         Object me = api.myself();
         List<String> myIds = myIds(me);
         String sinceDate = from.toString().substring(0, 10);
-        String q = jql != null ? jql
+        String q = filterOverride != null ? filterOverride
+                : jql != null ? jql
                 : "assignee = currentUser() AND updated >= \"" + sinceDate + "\" ORDER BY updated DESC";
         Object body = api.search(q, max,
                 "summary,status,priority,issuetype,duedate,updated,created,comment", "changelog");
         List<ItemEvents> items = new ArrayList<>();
         for (Object issue : ConnectorJson.list(body, "issues")) {
             String key = ConnectorJson.str(issue, "key");
-            Object f   = ConnectorJson.at(issue, "fields");
+            Object f = ConnectorJson.at(issue, "fields");
             List<Event> events = new ArrayList<>();
             for (Object history : ConnectorJson.list(issue, "changelog", "histories")) {
                 Instant at = ConnectorJson.time(ConnectorJson.at(history, "created"));
                 if (!inWindow(at, from, to)) continue;
                 Object author = ConnectorJson.at(history, "author");
-                String actor  = ConnectorJson.str(author, "displayName");
-                boolean byMe  = isMe(myIds, author);
+                String actor = ConnectorJson.str(author, "displayName");
+                boolean byMe = isMe(myIds, author);
                 for (Object item : ConnectorJson.list(history, "items")) {
-                    String field   = ConnectorJson.str(item, "field");
+                    String field = ConnectorJson.str(item, "field");
                     String fromVal = ConnectorJson.str(item, "fromString");
-                    String toVal   = ConnectorJson.str(item, "toString");
+                    String toVal = ConnectorJson.str(item, "toString");
                     if ("status".equalsIgnoreCase(field)) {
-                        events.add(Event.withExtra(Event.STATE_CHANGE, actor, byMe, at,
+                        events.add(Event.withExtra(EventKind.STATE_CHANGE, actor, byMe, at,
                                 nvl(fromVal) + " → " + nvl(toVal), null,
                                 map2("from_state", fromVal, "to_state", toVal)));
                     } else {
-                        events.add(Event.withExtra(Event.FIELD_CHANGE, actor, byMe, at,
+                        events.add(Event.withExtra(EventKind.FIELD_CHANGE, actor, byMe, at,
                                 nvl(field) + ": " + nvl(fromVal) + " → " + nvl(toVal), null,
                                 map2("field_name", field, "from_value", fromVal, "to_value", toVal)));
                     }
@@ -72,34 +74,30 @@ public final class JiraConnector implements Connector {
                 Instant at = ConnectorJson.time(ConnectorJson.at(c, "created"));
                 if (!inWindow(at, from, to)) continue;
                 Object author = ConnectorJson.at(c, "author");
-                String actor  = ConnectorJson.str(author, "displayName");
-                boolean byMe  = isMe(myIds, author);
-                String commentId  = ConnectorJson.str(c, "id");
+                String actor = ConnectorJson.str(author, "displayName");
+                boolean byMe = isMe(myIds, author);
+                String commentId = ConnectorJson.str(c, "id");
                 String commentUrl = commentId != null
                         ? url + "/browse/" + key + "?focusedCommentId=" + commentId : null;
-                events.add(Event.withUrl(Event.COMMENT, actor, byMe, at,
+                events.add(Event.withUrl(EventKind.COMMENT, actor, byMe, at,
                         ConnectorJson.excerpt(ConnectorJson.str(c, "body")), commentUrl));
             }
             if (events.isEmpty()) continue;
             events.sort((a, b) -> compareInstants(a.at(), b.at()));
-            String  state = ConnectorJson.str(f, "status", "name");
-            boolean done  = "done".equalsIgnoreCase(ConnectorJson.str(f, "status", "statusCategory", "key"));
+            ItemState state = resolveJiraState(
+                    ConnectorJson.str(f, "status", "name"),
+                    ConnectorJson.str(f, "status", "statusCategory", "key"));
             items.add(new ItemEvents("jira", name, key,
                     ConnectorJson.str(f, "summary"),
-                    url + "/browse/" + key,
-                    state != null ? state : "unknown",
-                    done, events));
+                    url + "/browse/" + key, state, events));
         }
         return items;
     }
 
-    @Override
-    public List<ItemEvents> fetchCurrentState(Instant now, int max)
+    private List<ItemEvents> jiraCurrentState(Instant from, Instant to, int max)
             throws IOException, InterruptedException {
-        Instant from = now.minus(Duration.ofDays(7));
-        Instant to   = now;
-        JiraApi api  = new JiraApi(url, token, user, name);
-        Object me    = api.myself();
+        JiraApi api = new JiraApi(url, token, user, name);
+        Object me = api.myself();
         List<String> myIds = myIds(me);
         String q = jql != null ? jql
                 : "assignee = currentUser() AND resolution = Unresolved ORDER BY priority DESC, updated DESC";
@@ -108,24 +106,24 @@ public final class JiraConnector implements Connector {
         List<ItemEvents> items = new ArrayList<>();
         for (Object issue : ConnectorJson.list(body, "issues")) {
             String key = ConnectorJson.str(issue, "key");
-            Object f   = ConnectorJson.at(issue, "fields");
+            Object f = ConnectorJson.at(issue, "fields");
             List<Event> events = new ArrayList<>();
             for (Object history : ConnectorJson.list(issue, "changelog", "histories")) {
                 Instant at = ConnectorJson.time(ConnectorJson.at(history, "created"));
                 if (!inWindow(at, from, to)) continue;
                 Object author = ConnectorJson.at(history, "author");
-                String actor  = ConnectorJson.str(author, "displayName");
-                boolean byMe  = isMe(myIds, author);
+                String actor = ConnectorJson.str(author, "displayName");
+                boolean byMe = isMe(myIds, author);
                 for (Object item : ConnectorJson.list(history, "items")) {
-                    String field   = ConnectorJson.str(item, "field");
+                    String field = ConnectorJson.str(item, "field");
                     String fromVal = ConnectorJson.str(item, "fromString");
-                    String toVal   = ConnectorJson.str(item, "toString");
+                    String toVal = ConnectorJson.str(item, "toString");
                     if ("status".equalsIgnoreCase(field)) {
-                        events.add(Event.withExtra(Event.STATE_CHANGE, actor, byMe, at,
+                        events.add(Event.withExtra(EventKind.STATE_CHANGE, actor, byMe, at,
                                 nvl(fromVal) + " → " + nvl(toVal), null,
                                 map2("from_state", fromVal, "to_state", toVal)));
                     } else {
-                        events.add(Event.withExtra(Event.FIELD_CHANGE, actor, byMe, at,
+                        events.add(Event.withExtra(EventKind.FIELD_CHANGE, actor, byMe, at,
                                 nvl(field) + ": " + nvl(fromVal) + " → " + nvl(toVal), null,
                                 map2("field_name", field, "from_value", fromVal, "to_value", toVal)));
                     }
@@ -137,26 +135,26 @@ public final class JiraConnector implements Connector {
                 Instant at = ConnectorJson.time(ConnectorJson.at(c, "created"));
                 if (!inWindow(at, from, to)) continue;
                 Object author = ConnectorJson.at(c, "author");
-                String actor  = ConnectorJson.str(author, "displayName");
-                boolean byMe  = isMe(myIds, author);
-                String commentId  = ConnectorJson.str(c, "id");
+                String actor = ConnectorJson.str(author, "displayName");
+                boolean byMe = isMe(myIds, author);
+                String commentId = ConnectorJson.str(c, "id");
                 String commentUrl = commentId != null
                         ? url + "/browse/" + key + "?focusedCommentId=" + commentId : null;
-                events.add(Event.withUrl(Event.COMMENT, actor, byMe, at,
+                events.add(Event.withUrl(EventKind.COMMENT, actor, byMe, at,
                         ConnectorJson.excerpt(ConnectorJson.str(c, "body")), commentUrl));
             }
             boolean hasOthersComment = events.stream()
-                    .anyMatch(e -> Event.COMMENT.equals(e.kind()) && !e.byMe());
+                    .anyMatch(e -> e.kind() == EventKind.COMMENT && !e.byMe());
             if (!hasOthersComment) {
                 for (int idx = allComments.size() - 1; idx >= 0; idx--) {
-                    Object c      = allComments.get(idx);
+                    Object c = allComments.get(idx);
                     Object author = ConnectorJson.at(c, "author");
                     if (!isMe(myIds, author)) {
-                        Instant at        = ConnectorJson.time(ConnectorJson.at(c, "created"));
-                        String commentId  = ConnectorJson.str(c, "id");
+                        Instant at = ConnectorJson.time(ConnectorJson.at(c, "created"));
+                        String commentId = ConnectorJson.str(c, "id");
                         String commentUrl = commentId != null
                                 ? url + "/browse/" + key + "?focusedCommentId=" + commentId : null;
-                        events.add(Event.withUrl(Event.COMMENT,
+                        events.add(Event.withUrl(EventKind.COMMENT,
                                 ConnectorJson.str(author, "displayName"),
                                 false, at,
                                 ConnectorJson.excerpt(ConnectorJson.str(c, "body")), commentUrl));
@@ -165,15 +163,36 @@ public final class JiraConnector implements Connector {
                 }
             }
             events.sort((a, b) -> compareInstants(a.at(), b.at()));
-            String  state = ConnectorJson.str(f, "status", "name");
-            boolean done  = "done".equalsIgnoreCase(ConnectorJson.str(f, "status", "statusCategory", "key"));
+            ItemState state = resolveJiraState(
+                    ConnectorJson.str(f, "status", "name"),
+                    ConnectorJson.str(f, "status", "statusCategory", "key"));
             items.add(new ItemEvents("jira", name, key,
                     ConnectorJson.str(f, "summary"),
-                    url + "/browse/" + key,
-                    state != null ? state : "unknown",
-                    done, events));
+                    url + "/browse/" + key, state, events));
         }
         return items;
+    }
+
+    // ── state resolution ──────────────────────────────────────────────────────
+
+    static ItemState resolveJiraState(String statusName, String categoryKey) {
+        if ("done".equalsIgnoreCase(categoryKey)) {
+            if (statusName == null) return ItemState.of(ItemLifecycle.CLOSED, "closed");
+            String lower = statusName.toLowerCase();
+            if (lower.contains("verif")) return ItemState.of(ItemLifecycle.VERIFIED, statusName);
+            if (lower.contains("resolv") || lower.contains("resuelt"))
+                return ItemState.of(ItemLifecycle.RESOLVED, statusName);
+            return ItemState.of(ItemLifecycle.CLOSED, statusName);
+        }
+        if (statusName == null) return ItemState.open();
+        String lower = statusName.toLowerCase();
+        if (lower.contains("new") || lower.contains("nuevo")) return ItemState.of(ItemLifecycle.NEW, statusName);
+        if (lower.contains("pull request") || lower.contains("review"))
+            return ItemState.of(ItemLifecycle.REVIEW, statusName);
+        if (lower.contains("progress") || lower.contains("qa") || lower.contains("ready"))
+            return ItemState.of(ItemLifecycle.IN_PROGRESS, statusName);
+        if (lower.contains("open") || lower.contains("abierta")) return ItemState.of(ItemLifecycle.OPEN, statusName);
+        return ItemState.of(ItemLifecycle.OPEN, statusName);
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────
@@ -195,11 +214,11 @@ public final class JiraConnector implements Connector {
                 id.equals(ConnectorJson.str(author, "accountId")));
     }
 
-    private static boolean inWindow(Instant at, Instant from, Instant to) {
+    static boolean inWindow(Instant at, Instant from, Instant to) {
         return at != null && !at.isBefore(from) && !at.isAfter(to);
     }
 
-    private static int compareInstants(Instant a, Instant b) {
+    static int compareInstants(Instant a, Instant b) {
         if (a == null) return 1;
         if (b == null) return -1;
         return a.compareTo(b);
@@ -207,7 +226,7 @@ public final class JiraConnector implements Connector {
 
     private static String nvl(String s) { return s != null ? s : "?"; }
 
-    private static Map<String, String> map2(String... kv) {
+    static Map<String, String> map2(String... kv) {
         Map<String, String> m = new LinkedHashMap<>();
         for (int j = 0; j + 1 < kv.length; j += 2)
             if (kv[j + 1] != null) m.put(kv[j], kv[j + 1]);
