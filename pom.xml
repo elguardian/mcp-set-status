@@ -20,6 +20,7 @@
 
   <modules>
     <module>libs</module>
+    <module>connectors</module>
     <module>doc</module>
     <module>tools</module>
     <module>apps</module>
@@ -50,11 +51,6 @@
       <dependency>
         <groupId>${project.groupId}</groupId>
         <artifactId>mcp-set-status-tool-api</artifactId>
-        <version>${project.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>${project.groupId}</groupId>
-        <artifactId>mcp-set-status-connectors</artifactId>
         <version>${project.version}</version>
       </dependency>
 
@@ -92,6 +88,27 @@
         <groupId>info.picocli</groupId>
         <artifactId>picocli</artifactId>
         <version>4.7.7</version>
+      </dependency>
+
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>mcp-set-status-connectors-api</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>mcp-set-status-connectors-jira</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>mcp-set-status-connectors-github</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>mcp-set-status-connectors-gitlab</artifactId>
+        <version>${project.version}</version>
       </dependency>
       <dependency>
         <groupId>${project.groupId}</groupId>

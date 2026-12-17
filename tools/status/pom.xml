@@ -24,7 +24,15 @@
     </dependency>
     <dependency>
       <groupId>${project.groupId}</groupId>
-      <artifactId>mcp-set-status-connectors</artifactId>
+      <artifactId>mcp-set-status-connectors-jira</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>mcp-set-status-connectors-github</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>mcp-set-status-connectors-gitlab</artifactId>
     </dependency>
     <dependency>
       <groupId>${project.groupId}</groupId>

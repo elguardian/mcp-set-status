@@ -17,7 +17,6 @@
   <modules>
     <module>commons</module>
     <module>tool-api</module>
-    <module>connectors</module>
     
     <module>testkit</module>
   </modules>
