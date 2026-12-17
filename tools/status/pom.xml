@@ -39,17 +39,9 @@
       <artifactId>mcp-set-status-testkit</artifactId>
       <scope>test</scope>
     </dependency>
-    <dependency>
+      <dependency>
       <groupId>${project.groupId}</groupId>
-      <artifactId>mcp-set-status-doc-common</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>${project.groupId}</groupId>
-      <artifactId>mcp-set-status-doc-asciidoc</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>${project.groupId}</groupId>
-      <artifactId>mcp-set-status-doc-markdown</artifactId>
+      <artifactId>mcp-set-status-doc-factory</artifactId>
     </dependency>
   </dependencies>
 </project>

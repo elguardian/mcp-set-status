@@ -1,6 +1,7 @@
 package io.github.elguardian.mcpsetstatus.status;
 
-import io.github.elguardian.mcpsetstatus.doc.Doc;
+
+import io.github.elguardian.mcpsetstatus.doc.DocFormats;
 import io.github.elguardian.mcpsetstatus.doc.Item;
 import io.github.elguardian.mcpsetstatus.doc.Section;
 
@@ -13,7 +14,7 @@ final class TodoParser {
 
     /** Unchecked task items from all sections except FYI / no-action sections. */
     static List<String> uncheckedItems(String content) {
-        return Doc.parse(content)
+        return DocFormats.markdownParser().parse(content)
                 .taskItems(s -> !s.heading().toLowerCase().contains("fyi")
                         && !s.heading().toLowerCase().contains("no action"))
                 .filter(item -> !item.checked())
@@ -23,7 +24,7 @@ final class TodoParser {
 
     /** All items (checked and unchecked) from the "My tasks" section. */
     static List<String> myTasksSection(String content) {
-        return Doc.parse(content)
+        return DocFormats.markdownParser().parse(content)
                 .section("My tasks")
                 .stream()
                 .flatMap(Section::items)

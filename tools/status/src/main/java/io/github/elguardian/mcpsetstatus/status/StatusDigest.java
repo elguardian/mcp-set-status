@@ -1,9 +1,12 @@
 package io.github.elguardian.mcpsetstatus.status;
 
 import io.github.elguardian.mcpsetstatus.doc.Block;
-import io.github.elguardian.mcpsetstatus.doc.asciidoc.AdocDoc;
-import io.github.elguardian.mcpsetstatus.doc.asciidoc.AdocItem;
-import io.github.elguardian.mcpsetstatus.doc.Doc;
+
+
+
+import io.github.elguardian.mcpsetstatus.doc.DocBuilder;
+import io.github.elguardian.mcpsetstatus.doc.DocFormats;
+import io.github.elguardian.mcpsetstatus.doc.Document;
 import io.github.elguardian.mcpsetstatus.doc.Item;
 
 import java.time.Instant;
@@ -44,7 +47,7 @@ final class StatusDigest {
     static String todoMarkdown(List<ItemEvents> newItems, List<String> carryForward,
             List<String> myTasks, Map<String, String> sources, Instant from, Instant to) {
         LocalDate today = LocalDate.now(ZoneId.systemDefault());
-        Doc doc = Doc.create().h1("TODO " + today);
+        DocBuilder doc = DocFormats.markdown().h1("TODO " + today);
 
         doc.h2("Carry-forward");
         if (carryForward.isEmpty()) {
@@ -93,14 +96,14 @@ final class StatusDigest {
         doc.rule();
         doc.para(p -> p.raw("*Window: " + formatInstant(from) + " → " + formatInstant(to) + "*  \n"
                 + "*Sources: " + formatSources(sources) + "*"));
-        return doc.render();
+        return DocFormats.markdownWriter().render(doc.build());
     }
 
     // ── bootstrap ────────────────────────────────────────────────────────────
 
     static String bootstrapMarkdown(List<ItemEvents> items, Map<String, String> sources, Instant now) {
         LocalDate today = LocalDate.now(ZoneId.systemDefault());
-        Doc doc = Doc.create().h1("TODO " + today + " (Bootstrap)");
+        DocBuilder doc = DocFormats.markdown().h1("TODO " + today + " (Bootstrap)");
         doc.quote(q -> q.line(b -> b
                 .text("First run — all currently open items. Check off what is done, then run ")
                 .code("create_todo").text(" daily.")));
@@ -123,7 +126,7 @@ final class StatusDigest {
 
         doc.rule();
         doc.para(p -> p.raw("*Bootstrap: " + today + "*  \n*Sources: " + formatSources(sources) + "*"));
-        return doc.render();
+        return DocFormats.markdownWriter().render(doc.build());
     }
 
     // ── weekly journal ───────────────────────────────────────────────────────
@@ -137,7 +140,7 @@ final class StatusDigest {
             Instant from, Instant to, java.util.function.Predicate<ItemEvents> isDone) {
         LocalDate fromDate = LocalDate.ofInstant(from, ZoneId.systemDefault());
         LocalDate toDate = LocalDate.ofInstant(to, ZoneId.systemDefault());
-        Doc doc = AdocDoc.create().h1("Weekly journal — " + fromDate + " to " + toDate);
+        DocBuilder doc = DocFormats.asciidoc().h1("Weekly journal — " + fromDate + " to " + toDate);
 
         // Week = things I did: only items where I had at least one action
         List<ItemEvents> myItems = items.stream()
@@ -152,12 +155,11 @@ final class StatusDigest {
         } else {
             doc.taskList(list -> done.forEach(item -> {
                 String stateLabel = safe(item.stateAt(to));
-                Item mi = AdocItem.checked(null)
-                        .link(item.url(), item.id())
-                        .text(" " + safe(item.title()) + " — " + stateLabel);
                 List<Event> mine = item.events().stream().filter(Event::byMe).limit(3).toList();
-                if (!mine.isEmpty()) mi.quote(q -> addEventLines(q, mine));
-                list.item(mi);
+                list.checked(mi -> {
+                    mi.link(item.url(), item.id()).text(" " + safe(item.title()) + " — " + stateLabel);
+                    if (!mine.isEmpty()) mi.quote(q -> addEventLines(q, mine));
+                });
             }));
         }
 
@@ -167,12 +169,11 @@ final class StatusDigest {
         } else {
             doc.taskList(list -> open.forEach(item -> {
                 String stateLabel = safe(item.stateAt(to));
-                Item mi = AdocItem.unchecked(null)
-                        .link(item.url(), item.id())
-                        .text(" " + safe(item.title()) + " — " + stateLabel);
                 List<Event> mine = item.events().stream().filter(Event::byMe).limit(2).toList();
-                if (!mine.isEmpty()) mi.quote(q -> addEventLines(q, mine));
-                list.item(mi);
+                list.unchecked(mi -> {
+                    mi.link(item.url(), item.id()).text(" " + safe(item.title()) + " — " + stateLabel);
+                    if (!mine.isEmpty()) mi.quote(q -> addEventLines(q, mine));
+                });
             }));
         }
 
@@ -196,7 +197,7 @@ final class StatusDigest {
 
         doc.rule();
         doc.para(p -> p.raw("_Window: " + fromDate + " → " + toDate + "_ +\n_Sources: " + formatSources(sources) + "_"));
-        return doc.render();
+        return DocFormats.asciidocWriter().render(doc.build());
     }
 
     // ── monthly log ──────────────────────────────────────────────────────────
@@ -205,7 +206,7 @@ final class StatusDigest {
             List<ItemEvents> jiraItems, List<ItemEvents> gitlabItems,
             Map<String, String> sources, YearMonth month) {
         String title = month.getMonth().getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + month.getYear();
-        Doc doc = AdocDoc.create().h1("Monthly work log — " + title);
+        DocBuilder doc = DocFormats.asciidoc().h1("Monthly work log — " + title);
 
         int totalPrs = 0, totalReviews = 0, totalCommits = 0, totalJiraIssues = 0, totalJiraComments = 0;
 
@@ -303,25 +304,23 @@ final class StatusDigest {
                 + fCommits + " commits · " + fJiraIssues + " Jira issues · "
                 + fJiraComments + " Jira comments*  \n"
                 + "*Sources: " + formatSources(sources) + "*"));
-        return doc.render();
+        return DocFormats.asciidocWriter().render(doc.build());
     }
 
     // ── add_task helpers ──────────────────────────────────────────────────────
 
-    static String minimalTodoFile(LocalDate today, String task) {
-        return Doc.create()
-                .h1("TODO " + today)
-                .h2("My tasks")
-                .taskList(list -> list.unchecked(task))
-                .render();
+    static String minimalTodoFile(LocalDate today, String task) throws java.io.IOException {
+        return DocFormats.markdownWriter().render(
+                DocFormats.markdown().h1("TODO " + today).h2("My tasks")
+                        .taskList(list -> list.unchecked(task)).build());
     }
 
-    static String insertTask(String content, String task) {
-        Doc doc = Doc.parse(content);
+    static String insertTask(String content, String task) throws java.io.IOException {
+        io.github.elguardian.mcpsetstatus.doc.Document doc = DocFormats.markdownParser().parse(content);
         doc.section("My tasks")
                 .orElseGet(() -> doc.insertSectionBefore(2, "My tasks", "New", "FYI"))
                 .append(Item.unchecked(task));
-        return doc.render();
+        return DocFormats.markdownWriter().render(doc);
     }
 
     // ── item helpers ──────────────────────────────────────────────────────────
