@@ -213,23 +213,31 @@ public final class GitHubConnector implements ContributingConnector {
         writePayload("github-contributions-" + name, data);
         String login = ConnectorJson.str(data, "viewer", "login");
         Object coll  = ConnectorJson.at(data, "viewer", "contributionsCollection");
+        // Fetch individual commits per repo via REST API
+        GitHubApi api = new GitHubApi(apiUrl, token, name);
         List<RepoCommits> commits = new ArrayList<>();
         for (Object rc : ConnectorJson.list(coll, "commitContributionsByRepository")) {
             String rname   = ConnectorJson.str(rc, "repository", "nameWithOwner");
             String repoUrl = ConnectorJson.str(rc, "repository", "url");
+            if (rname == null) continue;
+            // REST: GET /repos/{owner}/{repo}/commits?author={login}&since={from}&until={to}
+            String path = "/repos/" + rname + "/commits?author=" + login
+                    + "&since=" + from.toString() + "&until=" + to.toString() + "&per_page=100";
             List<RepoCommits.Commit> commitList = new ArrayList<>();
-            for (Object node : ConnectorJson.list(rc, "contributions", "nodes")) {
-                Instant date = ConnectorJson.time(ConnectorJson.at(node, "occurredAt"));
-                int count    = ConnectorJson.integer(ConnectorJson.at(node, "commitCount"), 1);
-                // Build repo-specific commit search URL for this day
-                String day = date != null
-                        ? date.atZone(java.time.ZoneOffset.UTC).toLocalDate().toString()
-                        : null;
-                String url = (repoUrl != null && day != null)
-                        ? repoUrl + "/commits?author=" + login + "&since=" + day + "&until=" + day
-                        : null;
-                String label = count > 1 ? count + " commits" : "commit";
-                commitList.add(new RepoCommits.Commit(url, label, date));
+            try {
+                for (Object c : ConnectorJson.list(api.get(path))) {
+                    String url     = ConnectorJson.str(c, "html_url");
+                    String message = ConnectorJson.str(c, "commit", "message");
+                    Instant date   = ConnectorJson.time(ConnectorJson.at(c, "commit", "author", "date"));
+                    // First line of commit message only
+                    if (message != null) {
+                        int nl = message.indexOf('\n');
+                        if (nl > 0) message = message.substring(0, nl).strip();
+                    }
+                    commitList.add(new RepoCommits.Commit(url, message, date));
+                }
+            } catch (IOException e) {
+                log.debug("Could not fetch commits for {}: {}", rname, e.getMessage());
             }
             if (!commitList.isEmpty()) commits.add(new RepoCommits(rname, repoUrl, commitList));
         }

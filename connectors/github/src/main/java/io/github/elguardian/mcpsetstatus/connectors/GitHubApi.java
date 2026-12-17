@@ -14,11 +14,20 @@ public final class GitHubApi {
     private final String authorization;
     private final String name;
 
+    private final String rest;
+
     public GitHubApi(String apiUrl, String token, String name) {
         String api = apiUrl.replaceAll("/+$", "");
         this.graphql = api.endsWith("/api/v3") ? api.replaceFirst("/api/v3$", "/api/graphql") : api + "/graphql";
+        // REST base: strip /graphql suffix or use the api/v3 root directly
+        this.rest = api.endsWith("/api/v3") ? api : api.replace("/graphql", "");
         this.authorization = HttpJson.bearer(token);
         this.name = name == null ? "GitHub" : "GitHub " + name;
+    }
+
+    /** REST GET — {@code path} is relative to the API root, e.g. {@code /repos/owner/repo/commits?...}. */
+    public Object get(String path) throws IOException, InterruptedException {
+        return HttpJson.get(rest + path, authorization, name);
     }
 
     /** The {@code data} of a query; GraphQL errors become IOExceptions. */

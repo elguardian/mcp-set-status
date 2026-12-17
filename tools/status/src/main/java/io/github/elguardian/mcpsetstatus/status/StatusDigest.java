@@ -267,15 +267,11 @@ final class StatusDigest {
                 doc.list(list -> commits.forEach(rc -> {
                     // Repository header
                     list.item(i -> i.bold(rc.repo()).text(" — " + rc.count() + " commits"));
-                    // Each contribution entry (may group multiple commits per day)
+                    // Individual commits with message and direct link
                     rc.commits().forEach(c -> list.item(i -> {
-                        String label = c.message() != null ? c.message() : "commits";
-                        String dateStr = c.date() != null
-                                ? c.date().atZone(java.time.ZoneId.systemDefault())
-                                        .toLocalDate().toString() + " — "
-                                : "";
-                        if (c.url() != null) i.text(dateStr).link(c.url(), label);
-                        else i.text(dateStr + label);
+                        String msg = c.message() != null ? c.message() : "(no message)";
+                        if (c.url() != null) i.link(c.url(), msg);
+                        else i.text(msg);
                     }));
                 }));
             }
