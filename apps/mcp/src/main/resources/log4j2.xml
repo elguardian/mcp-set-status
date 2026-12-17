@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN">
+  <Appenders>
+    <!--
+      MCP server: stdout carries the JSON-RPC protocol.
+      ALL logging goes to stderr so it never corrupts the protocol stream.
+    -->
+    <Console name="Stderr" target="SYSTEM_ERR">
+      <PatternLayout pattern="%d{HH:mm:ss.SSS} %-5level [%logger{36}] %msg%n%throwable"/>
+    </Console>
+  </Appenders>
+  <Loggers>
+    <!-- Suppress noisy SDK and framework loggers at WARN by default -->
+    <Logger name="io.modelcontextprotocol" level="warn"/>
+    <Logger name="reactor" level="warn"/>
+    <!-- Our own code at INFO -->
+    <Logger name="io.github.elguardian" level="info"/>
+    <Root level="warn">
+      <AppenderRef ref="Stderr"/>
+    </Root>
+  </Loggers>
+</Configuration>

@@ -36,9 +36,8 @@ public final class McpMain {
         // stdout carries the protocol: anything else printing there (library code, agents) would corrupt it
         OutputStream protocolOut = new FileOutputStream(FileDescriptor.out);
         System.setOut(new PrintStream(new FileOutputStream(FileDescriptor.err), true));
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel",
-                System.getProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn"));
-        System.setProperty("org.slf4j.simpleLogger.logFile", "System.err");
+        // Log4j2 is configured via log4j2.xml (console appender → stderr).
+        // No programmatic setup needed: the config file handles level and target.
 
         ToolRegistry registry = registry();
         registry.warnings().forEach(w -> System.err.println("[mcp-set-tools] " + w));

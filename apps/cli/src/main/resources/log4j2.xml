@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN">
+  <Appenders>
+    <!--
+      CLI: progress goes to stderr; result output to stdout (clean for piping).
+      Logging to stderr keeps stdout uncontaminated.
+    -->
+    <Console name="Stderr" target="SYSTEM_ERR">
+      <PatternLayout pattern="%d{HH:mm:ss.SSS} %-5level [%logger{36}] %msg%n%throwable"/>
+    </Console>
+  </Appenders>
+  <Loggers>
+    <Logger name="io.modelcontextprotocol" level="warn"/>
+    <Logger name="reactor" level="warn"/>
+    <Logger name="io.github.elguardian" level="info"/>
+    <Root level="warn">
+      <AppenderRef ref="Stderr"/>
+    </Root>
+  </Loggers>
+</Configuration>
