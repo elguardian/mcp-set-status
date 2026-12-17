@@ -49,6 +49,7 @@ public final class JiraConnector implements Connector {
                 : "assignee = currentUser() AND updated >= \"" + sinceDate + "\" ORDER BY updated DESC";
         Object body = api.search(q, max,
                 "summary,status,priority,issuetype,duedate,updated,created,comment", "changelog");
+        writePayload("jira-events-" + name, body);
         List<ItemEvents> items = new ArrayList<>();
         for (Object issue : ConnectorJson.list(body, "issues")) {
             String key = ConnectorJson.str(issue, "key");
@@ -255,5 +256,20 @@ public final class JiraConnector implements Connector {
         log.debug("item   id={} state={} lifecycle={} events={}",
                 item.id(), item.state().displayName(),
                 item.state().lifecycle(), item.events().size());
+    }
+
+    // ── raw payload debug ─────────────────────────────────────────────────────
+
+    private static void writePayload(String name, Object data) {
+        if (!log.isDebugEnabled()) return;
+        try {
+            java.nio.file.Path dir = java.nio.file.Path.of("/tmp/mss-payloads");
+            java.nio.file.Files.createDirectories(dir);
+            String json = io.github.elguardian.mcpsetstatus.commons.json.Json.write(data);
+            java.nio.file.Files.writeString(dir.resolve(name + ".json"), json);
+            log.debug("payload written to /tmp/mss-payloads/{}.json ({} chars)", name, json.length());
+        } catch (Exception e) {
+            log.debug("payload write failed for {}: {}", name, e.getMessage());
+        }
     }
 }

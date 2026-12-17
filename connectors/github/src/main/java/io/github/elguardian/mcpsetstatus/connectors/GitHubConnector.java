@@ -143,6 +143,7 @@ public final class GitHubConnector implements ContributingConnector {
         vars.put("q4", base + "mentions:@me updated:>=" + sinceDate);
         vars.put("qMerged", "is:pr author:@me merged:>=" + sinceDate + " archived:false");
         Object data = new GitHubApi(apiUrl, token, name).query(GITHUB_QUERY, vars);
+        writePayload("github-events-" + name, data);
         String me = ConnectorJson.str(data, "viewer", "login");
         Map<String, ItemEvents.Builder> byUrl = new LinkedHashMap<>();
         for (String alias : List.of("authored", "review", "assigned", "mentioned")) {
@@ -184,6 +185,7 @@ public final class GitHubConnector implements ContributingConnector {
         vars.put("q3", base + "assignee:@me");
         vars.put("q4", base + "mentions:@me");
         Object data = new GitHubApi(apiUrl, token, name).query(GITHUB_BOOTSTRAP_QUERY, vars);
+        writePayload("github-bootstrap-" + name, data);
         String me = ConnectorJson.str(data, "viewer", "login");
         Map<String, ItemEvents.Builder> byUrl = new LinkedHashMap<>();
         for (String alias : List.of("authored", "review", "assigned", "mentioned")) {
@@ -205,6 +207,7 @@ public final class GitHubConnector implements ContributingConnector {
         vars.put("from", from.toString());
         vars.put("to", to.toString());
         Object data = new GitHubApi(apiUrl, token, name).query(CONTRIBUTIONS_QUERY, vars);
+        writePayload("github-contributions-" + name, data);
         String login = ConnectorJson.str(data, "viewer", "login");
         Object coll  = ConnectorJson.at(data, "viewer", "contributionsCollection");
         List<RepoCommits> commits = new ArrayList<>();
@@ -373,5 +376,20 @@ public final class GitHubConnector implements ContributingConnector {
         log.debug("item   id={} state={} lifecycle={} events={}",
                 item.id(), item.state().displayName(),
                 item.state().lifecycle(), item.events().size());
+    }
+
+    // ── raw payload debug ─────────────────────────────────────────────────────
+
+    private static void writePayload(String name, Object data) {
+        if (!log.isDebugEnabled()) return;
+        try {
+            java.nio.file.Path dir = java.nio.file.Path.of("/tmp/mss-payloads");
+            java.nio.file.Files.createDirectories(dir);
+            String json = io.github.elguardian.mcpsetstatus.commons.json.Json.write(data);
+            java.nio.file.Files.writeString(dir.resolve(name + ".json"), json);
+            log.debug("payload written to /tmp/mss-payloads/{}.json ({} chars)", name, json.length());
+        } catch (Exception e) {
+            log.debug("payload write failed for {}: {}", name, e.getMessage());
+        }
     }
 }
