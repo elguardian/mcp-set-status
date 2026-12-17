@@ -106,7 +106,10 @@ public final class GitHubConnector implements ContributingConnector {
                 contributionsCollection(from: $from, to: $to) {
                   commitContributionsByRepository(maxRepositories: 100) {
                     repository { nameWithOwner url }
-                    contributions { totalCount }
+                    contributions(first: 100, orderBy: { direction: DESC, field: OCCURRED_AT }) {
+                      totalCount
+                      nodes { occurredAt commitCount url }
+                    }
                   }
                   pullRequestContributions(first: 100) {
                     nodes { pullRequest {
@@ -214,8 +217,21 @@ public final class GitHubConnector implements ContributingConnector {
         for (Object rc : ConnectorJson.list(coll, "commitContributionsByRepository")) {
             String rname   = ConnectorJson.str(rc, "repository", "nameWithOwner");
             String repoUrl = ConnectorJson.str(rc, "repository", "url");
-            int count = ConnectorJson.integer(ConnectorJson.at(rc, "contributions", "totalCount"), 0);
-            if (count > 0) commits.add(new RepoCommits(rname, repoUrl, count));
+            List<RepoCommits.Commit> commitList = new ArrayList<>();
+            for (Object node : ConnectorJson.list(rc, "contributions", "nodes")) {
+                Instant date = ConnectorJson.time(ConnectorJson.at(node, "occurredAt"));
+                int count    = ConnectorJson.integer(ConnectorJson.at(node, "commitCount"), 1);
+                // Build repo-specific commit search URL for this day
+                String day = date != null
+                        ? date.atZone(java.time.ZoneOffset.UTC).toLocalDate().toString()
+                        : null;
+                String url = (repoUrl != null && day != null)
+                        ? repoUrl + "/commits?author=" + login + "&since=" + day + "&until=" + day
+                        : null;
+                String label = count > 1 ? count + " commits" : "commit";
+                commitList.add(new RepoCommits.Commit(url, label, date));
+            }
+            if (!commitList.isEmpty()) commits.add(new RepoCommits(rname, repoUrl, commitList));
         }
         List<Object> prs     = new ArrayList<>(ConnectorJson.list(coll, "pullRequestContributions", "nodes"));
         List<Object> reviews = new ArrayList<>(ConnectorJson.list(coll, "pullRequestReviewContributions", "nodes"));

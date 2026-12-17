@@ -264,14 +264,19 @@ final class StatusDigest {
             int total = commits.stream().mapToInt(RepoCommits::count).sum();
             doc.h2("Commits (" + total + " across " + commits.size() + " repositories)");
             if (!commits.isEmpty()) {
-                String login = githubContribs.login();
-                String since = month.atDay(1).toString();
-                String until = month.atEndOfMonth().toString();
                 doc.list(list -> commits.forEach(rc -> {
-                    String commitsUrl = "https://github.com/" + rc.repo()
-                            + "/commits?author=" + login + "&since=" + since + "&until=" + until;
-                    list.item(i -> i.bold(rc.repo()).text(" — " + rc.count() + " commits → ")
-                            .link(commitsUrl, "view on GitHub"));
+                    // Repository header
+                    list.item(i -> i.bold(rc.repo()).text(" — " + rc.count() + " commits"));
+                    // Each contribution entry (may group multiple commits per day)
+                    rc.commits().forEach(c -> list.item(i -> {
+                        String label = c.message() != null ? c.message() : "commits";
+                        String dateStr = c.date() != null
+                                ? c.date().atZone(java.time.ZoneId.systemDefault())
+                                        .toLocalDate().toString() + " — "
+                                : "";
+                        if (c.url() != null) i.text(dateStr).link(c.url(), label);
+                        else i.text(dateStr + label);
+                    }));
                 }));
             }
             totalCommits = total;
