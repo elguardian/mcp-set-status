@@ -55,7 +55,7 @@ public final class GitHubConnector implements ContributingConnector {
                 repository { nameWithOwner }
                 author { login }
                 reviewDecision mergeable
-                commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state
+                commits(last: 1) { nodes { commit { committedDate url statusCheckRollup { state
                   contexts(last: 20) { nodes {
                     ... on CheckRun { conclusion detailsUrl }
                     ... on StatusContext { state targetUrl }
@@ -84,7 +84,7 @@ public final class GitHubConnector implements ContributingConnector {
                 repository { nameWithOwner }
                 author { login }
                 reviewDecision mergeable
-                commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state
+                commits(last: 1) { nodes { commit { committedDate url statusCheckRollup { state
                   contexts(last: 20) { nodes {
                     ... on CheckRun { conclusion detailsUrl }
                     ... on StatusContext { state targetUrl }
@@ -278,9 +278,10 @@ public final class GitHubConnector implements ContributingConnector {
         if (!commits.isEmpty()) {
             Object c = ConnectorJson.at(commits.get(0), "commit");
             Instant pushedAt = ConnectorJson.time(ConnectorJson.at(c, "committedDate"));
+            String commitUrl = ConnectorJson.str(c, "url");
             if (pushedAt != null && inWindow(pushedAt, from, to)) {
                 events.add(Event.withExtra(EventKind.PUSH, me, true, pushedAt, "pushed commits",
-                        null, map2("branch", "HEAD")));
+                        commitUrl, map2("branch", "HEAD")));
             }
             String rollup = ConnectorJson.str(c, "statusCheckRollup", "state");
             if (rollup != null) {
