@@ -50,14 +50,14 @@ public final class StatusConfig {
         StatusConfig c = new StatusConfig(file);
         if (Files.isRegularFile(file)) {
             Object root = ConnectorJson.parse(Files.readString(file));
-            for (String kind : List.of("jira", "github", "gitlab")) {
+            for (String kind : List.of("jira", "github", "gitlab", "zulip")) {
                 for (Object o : ConnectorJson.list(root, kind)) {
                     String url = ConnectorJson.str(o, kind.equals("github") ? "api_url" : "url");
                     if (url == null) {
                         url = kind.equals("github") ? "https://api.github.com" : kind.equals("gitlab") ? "https://gitlab.com" : null;
                     }
                     if (url == null) {
-                        throw new IOException(file + ": a jira entry needs \"url\"");
+                        throw new IOException(file + ": a " + kind + " entry needs \"url\"");
                     }
                     String token = ConnectorJson.str(o, "token_env");
                     if (token == null) {

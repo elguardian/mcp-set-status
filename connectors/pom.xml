@@ -19,5 +19,6 @@
     <module>jira</module>
     <module>github</module>
     <module>gitlab</module>
+    <module>zulip</module>
   </modules>
 </project>

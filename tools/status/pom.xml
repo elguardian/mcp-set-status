@@ -40,6 +40,10 @@
     </dependency>
     <dependency>
       <groupId>${project.groupId}</groupId>
+      <artifactId>mcp-set-status-connectors-zulip</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
       <artifactId>mcp-set-status-testkit</artifactId>
       <scope>test</scope>
     </dependency>
